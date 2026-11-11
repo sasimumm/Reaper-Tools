@@ -17,8 +17,8 @@ struct Note {
     std::string lyric = {};
     int lyricIdx = -1; // index of the lyric text event in the take, -1 if none
     bool lyricSel = false, lyricMuted = false; // the lyric event's own flags, kept when rewritten
-    int vel = -1;      // MIDI velocity, -1 for the editor's default
-    int chan = 0;      // MIDI channel, 0..15
+    int vel = -1;                              // MIDI velocity, -1 for the editor's default
+    int chan = 0;                              // MIDI channel, 0..15
     bool muted = false;
     int voice = -1; // the voice it was read from or goes to, -1 for the edited voice
 };

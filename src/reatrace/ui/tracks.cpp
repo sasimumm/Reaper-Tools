@@ -114,8 +114,11 @@ void drawTrackRows(Canvas &cv, HDC dc, int rowsTop) {
             const bool on = isOn(tr, b);
             const RGB onFill = b == GUIDE ? g_theme.accent : b == MUTE ? MUTE_ON : SOLO_ON;
             cv.fill(bl, top + 3, br, top + ROW_H - 3, on ? onFill : g_theme.button);
-            text(dc, b == GUIDE ? "G" : b == MUTE ? "M" : "S", bl, top + 3, br, top + ROW_H - 3,
-                 on ? g_theme.onText : g_theme.dim, DT_CENTER);
+            text(dc,
+                 b == GUIDE  ? "G"
+                 : b == MUTE ? "M"
+                             : "S",
+                 bl, top + 3, br, top + ROW_H - 3, on ? g_theme.onText : g_theme.dim, DT_CENTER);
         }
     }
 }

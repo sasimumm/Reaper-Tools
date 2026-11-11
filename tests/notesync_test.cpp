@@ -186,7 +186,7 @@ int main() {
         std::vector<Note> n = {{1, 3, 60, false, 0},   {2, 4, 60, false, 1},
                                {1.5, 5, 62, false, 2}, {2.5, 2.7, 60, false, 3},
                                {1, 2, 64, false, 4},   {1, 3, 64, false, 5}};
-        n[3].chan = 1; // another channel: left alone
+        n[3].chan = 1;     // another channel: left alone
         n[5].lyric = "la"; // on the dropped twin: the kept one takes it
         n[5].lyricMuted = true;
         std::vector<int> del;
@@ -200,8 +200,9 @@ int main() {
 
     // overlaps already in the take are left, unless an edited note collides with them
     {
-        const std::vector<Note> loaded = {{0, 2, 60, false, 0}, {1, 3, 60, false, 1},
-                                          {0, 1, 62, false, 2}, {0, 2, 62, false, 3}};
+        const std::vector<Note> loaded = {
+            {0, 2, 60, false, 0}, {1, 3, 60, false, 1}, {0, 1, 62, false, 2}, {0, 2, 62, false, 3}
+        };
         std::vector<Note> n = loaded;
         std::vector<int> del;
         n[0].sel = true;
@@ -228,7 +229,8 @@ int main() {
     {
         std::vector<Note> n = {{0, 10, 60, false, 0}, {0, 4, 60, false, 1}, {5, 8, 60, false, 2}};
         std::vector<int> del;
-        assert(trimOverlaps(n, del, {}) && n.size() == 2 && n[0].end == 5 && del == std::vector<int>{1});
+        assert(trimOverlaps(n, del, {}) && n.size() == 2 && n[0].end == 5 &&
+               del == std::vector<int>{1});
     }
 
     // notes moved off whole ticks (a paste at the cursor, a resize onto an onset, quantising)
@@ -389,8 +391,10 @@ int main() {
     {
         FakeTake t = song();
         const Note first = readNotes(t)[0];
-        appendNotes(t, std::vector<Note>{{(first.start + first.end) / 2, first.end + 1, first.pitch,
-                                          false, -1}},
+        appendNotes(t,
+                    std::vector<Note>{
+                        {(first.start + first.end) / 2, first.end + 1, first.pitch, false, -1}
+                    },
                     80);
         const std::vector<Note> n = readNotes(t);
         assert(n.size() == 4 && n[0].end < n[1].start + 1e-9 && n[1].pitch == first.pitch);
@@ -399,7 +403,9 @@ int main() {
     // moving several notes of one pitch past each other reinserts them rather than setting them
     {
         FakeTake t;
-        t.notes = {{0, 480, 60, false, 70}, {960, 1440, 60, false, 80}, {1920, 2400, 60, false, 90}};
+        t.notes = {
+            {0, 480, 60, false, 70}, {960, 1440, 60, false, 80}, {1920, 2400, 60, false, 90}
+        };
         t.notes[1].chan = 0;
         const std::vector<Note> n = roundTrip(t, &c, [](std::vector<Note> &e, std::vector<int> &) {
             for (Note &x : e) {
@@ -416,9 +422,8 @@ int main() {
         FakeTake t;
         t.notes = {{0, 480, 60, false, 96}, {0, 480, 60, false, 96}};
         t.notes[1].chan = 1;
-        const std::vector<Note> n = roundTrip(t, &c, [](std::vector<Note> &e, std::vector<int> &) {
-            e[1].lyric = "la";
-        });
+        const std::vector<Note> n =
+            roundTrip(t, &c, [](std::vector<Note> &e, std::vector<int> &) { e[1].lyric = "la"; });
         assert(n.size() == 2 && n[0].chan == 0 && n[0].lyric.empty() && n[1].chan == 1 &&
                n[1].lyric == "la");
     }

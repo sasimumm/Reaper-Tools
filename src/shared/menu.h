@@ -8,7 +8,8 @@
 #include "reaper_plugin.h"
 
 // The REAPER menus the extensions add to, as the hook names them.
-inline constexpr std::string_view MENU_EXTENSIONS = "Main extensions"; // needs AddExtensionsMainMenu()
+inline constexpr std::string_view MENU_EXTENSIONS =
+    "Main extensions"; // needs AddExtensionsMainMenu()
 inline constexpr std::string_view MENU_INSERT = "Main insert";
 inline constexpr std::string_view MENU_ITEM_CONTEXT = "Media item context";
 

@@ -156,7 +156,8 @@ NoteChanges diffNotes(std::span<const Note> loaded, std::span<const Note> edited
         const Note &o = loaded[static_cast<size_t>(n.idx)];
         c.data |= n.start != o.start || n.end != o.end || n.pitch != o.pitch || n.lyric != o.lyric;
         c.lyrics |= n.lyric != o.lyric;
-        reordered |= retimed(n, loaded); // reinserted: its place among notes starting together may change
+        reordered |=
+            retimed(n, loaded); // reinserted: its place among notes starting together may change
     }
     c.lyrics |= reordered && anyLyric;
     return c;
@@ -213,8 +214,9 @@ static void writeLyrics(Take &take, std::span<const Note> edited) {
         }
         for (size_t k = 0; k < last; k++) {
             const Note *l = group[k].second;
-            take.insertText({group[k].first, LYRIC_EVENT, l ? l->lyric : std::string(),
-                             l && l->lyricSel, l && l->lyricMuted});
+            take.insertText(
+                {group[k].first, LYRIC_EVENT, l ? l->lyric : std::string(), l && l->lyricSel,
+                 l && l->lyricMuted});
         }
     }
 }
