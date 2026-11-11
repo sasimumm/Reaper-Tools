@@ -29,7 +29,7 @@ struct Settings {
     double binsPerSemitone = 5; // slider for np.binsPerOctave, applied in requestAnalysis()
     RenderParams rp;
     int channel = CH_MIX;
-    int snapMode = SNAP_ONSETS;
+    int snapMode = SNAP_GRID;
     // grid notes per whole note (4: quarters), 0 by zoom, 1 a measure; triplets: 2/3 of each step
     int gridDiv = 0;
     bool gridTriplets = false;
