@@ -67,9 +67,11 @@ static const int PANEL_W = 250; // settings panel
 static const int LYRICS_H = 18;
 static const int OVERVIEW_H = 28;
 static const int CHORDS_H = 20;
+static const int REGIONS_H = 18;
 // Below this size only the background is drawn, so the areas always fit in the client rect.
 static const int MIN_W = KB_W + 40;
-static const int MIN_H = TOOLBAR_H + RULER_H + CHORDS_H + LYRICS_H + OVERVIEW_H + STATUS_H + 20;
+static const int MIN_H =
+    TOOLBAR_H + RULER_H + REGIONS_H + CHORDS_H + LYRICS_H + OVERVIEW_H + STATUS_H + 20;
 
 // A rectangle in points: left, top inclusive; right, bottom exclusive.
 struct Rect {
@@ -77,16 +79,16 @@ struct Rect {
     bool in(int x, int y) const { return x >= l && x < r && y >= t && y < b; }
 };
 
-// Top to bottom: toolbar (full width), ruler, chords lane, notes (keyboard to their left), lyrics
-// lane, overview, status line (full width); the settings panel on the right, under the toolbar,
-// when there is room for it.
+// Top to bottom: toolbar (full width), ruler, regions lane, chords lane, notes (keyboard to their
+// left), lyrics lane, overview, status line (full width); the settings panel on the right, under
+// the toolbar, when there is room for it.
 struct Layout {
-    Rect client, toolbar, ruler, chords, notes, lyrics, overview, status, panel;
+    Rect client, toolbar, ruler, regions, chords, notes, lyrics, overview, status, panel;
     bool panelShown; // else `panel` is empty and the notes reach the right edge
     bool tooSmall;   // below MIN_W x MIN_H: only the background is drawn
 };
 // Lanes that can be folded to a thin strip by clicking their label (bits of `folded`).
-enum { LANE_CHORDS = 1, LANE_LYRICS = 2, LANE_OVERVIEW = 4 };
+enum { LANE_CHORDS = 1, LANE_LYRICS = 2, LANE_OVERVIEW = 4, LANE_REGIONS = 8 };
 static const int FOLDED_H = 6;
 
 // The layout of a client area width x height points, with the panel if wanted and there is room,

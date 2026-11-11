@@ -605,6 +605,9 @@ static std::string hoverHint(const Layout &L) {
     if (L.ruler.in(x, y)) {
         return "Click: move the edit cursor  ·  Shift+drag: time selection and loop  ·  R: loop it";
     }
+    if (L.regions.in(x, y)) {
+        return "Regions come from the project: add and edit them in the arrange view";
+    }
     if (L.chords.in(x, y)) {
         return "Chords come from chord items: double-click one in the arrange view to edit it";
     }
@@ -884,6 +887,7 @@ static void drawLaneLabels(Canvas &cv, HDC dc, const Layout &L) {
         Rect r;
         const char *label;
     } lanes[] = {
+        {LANE_REGIONS, L.regions, "Regions"},
         {LANE_CHORDS, L.chords, "Chords"},
         {LANE_LYRICS, L.lyrics, "Lyrics"},
         {LANE_OVERVIEW, L.overview, "Overview"}
@@ -909,6 +913,9 @@ unsigned laneLabelAt(int x, int y, const Layout &L) {
     if (x < 0 || x >= KB_W) {
         return 0;
     }
+    if (y >= L.regions.t && y < L.regions.b) {
+        return LANE_REGIONS;
+    }
     if (y >= L.chords.t && y < L.chords.b) {
         return LANE_CHORDS;
     }
@@ -927,18 +934,26 @@ struct ChordSpan {
     double start = 0, end = 0; // project seconds
     std::string name;
 };
-static const std::vector<ChordSpan> &projectChords() {
-    static std::vector<ChordSpan> spans;
+// Whether the current project changed since the last call with these (which it updates).
+static bool projectChanged(ReaProject *&lastProj, int &lastChange) {
     // the change count alone could match another project's, after switching project tabs
-    static ReaProject *lastProj = NULL;
-    static int lastChange = -1;
     ReaProject *proj = EnumProjects(-1, NULL, 0);
     const int change = GetProjectStateChangeCount(proj);
     if (proj == lastProj && change == lastChange) {
-        return spans;
+        return false;
     }
     lastProj = proj;
     lastChange = change;
+    return true;
+}
+
+static const std::vector<ChordSpan> &projectChords() {
+    static std::vector<ChordSpan> spans;
+    static ReaProject *lastProj = NULL;
+    static int lastChange = -1;
+    if (!projectChanged(lastProj, lastChange)) {
+        return spans;
+    }
     spans.clear();
     using GetChord = int (*)(int, double *, double *, char *, int);
     const auto get = reinterpret_cast<GetChord>(plugin_getapi("ReaChords_GetChord"));
@@ -947,6 +962,42 @@ static const std::vector<ChordSpan> &projectChords() {
     for (int i = 0; get && get(i, &c.start, &c.end, name, sizeof(name)); i++) {
         c.name = name;
         spans.push_back(c);
+    }
+    return spans;
+}
+
+// The project's regions, read again after each project change or switch.
+struct RegionSpan {
+    double start = 0, end = 0; // project seconds
+    std::string name;
+    RGB colour = 0; // 0: REAPER's default
+};
+static const std::vector<RegionSpan> &projectRegions() {
+    static std::vector<RegionSpan> spans;
+    static ReaProject *lastProj = NULL;
+    static int lastChange = -1;
+    if (!projectChanged(lastProj, lastChange)) {
+        return spans;
+    }
+    spans.clear();
+    bool isRegion = false;
+    const char *name = NULL;
+    int number = 0, colour = 0;
+    RegionSpan r;
+    for (int i = 0;
+         EnumProjectMarkers3(NULL, i, &isRegion, &r.start, &r.end, &name, &number, &colour) > 0;
+         i++) {
+        if (!isRegion) {
+            continue;
+        }
+        r.name = name ? name : "";
+        r.colour = 0;
+        if (colour & 0x1000000) { // custom colour set
+            int cr = 0, cg = 0, cb = 0;
+            ColorFromNative(colour & 0xffffff, &cr, &cg, &cb);
+            r.colour = static_cast<RGB>(cr << 16 | cg << 8 | cb);
+        }
+        spans.push_back(r);
     }
     return spans;
 }
@@ -1272,6 +1323,27 @@ static void drawChordsLane(Canvas &cv, HDC dc, const Rect &ch) {
     cv.fill(ch.l, ch.b - 1, ch.r, ch.b, g_theme.separator);
 }
 
+// The regions lane: each region tinted in its colour, with its name; overlapping regions are
+// drawn over each other in project order (stack them in rows if that turns out to matter).
+static void drawRegionsLane(Canvas &cv, HDC dc, const Rect &rg) {
+    cv.clip = rg;
+    cv.fill(rg.l, rg.t, rg.r, rg.b, g_theme.ruler);
+    for (const RegionSpan &span : projectRegions()) {
+        const int xa = iround(g_ui.view.x(span.start));
+        const int xb = iround(g_ui.view.x(span.end));
+        if (xb < rg.l || xa > rg.r) {
+            continue;
+        }
+        const RGB col = span.colour ? span.colour : g_theme.tick;
+        cv.fill(xa, rg.t + 1, xb, rg.b - 1, col, 60);
+        cv.fill(xa, rg.t, xa + 1, rg.b, col);
+        cv.fill(xb - 1, rg.t, xb, rg.b, col);
+        text(dc, span.name.c_str(), std::max(xa + 3, rg.l), rg.t, std::min(xb - 2, rg.r), rg.b,
+             g_theme.text, DT_LEFT);
+    }
+    cv.fill(rg.l, rg.b - 1, rg.r, rg.b, g_theme.separator);
+}
+
 // The time selection over the ruler and the note area, then the edit and play cursors.
 static void drawSelectionAndCursors(Canvas &cv, const Layout &L) {
     const Rect n = L.notes, ru = L.ruler;
@@ -1465,6 +1537,9 @@ void paint(HDC hdc) {
     drawNotes(cv, dc, n);
     drawKeyboard(cv, dc, n, pLo, pHi);
     drawRuler(cv, dc, L, grid);
+    if (!(g_ui.foldedLanes & LANE_REGIONS)) {
+        drawRegionsLane(cv, dc, L.regions);
+    }
     if (!(g_ui.foldedLanes & LANE_CHORDS)) {
         drawChordsLane(cv, dc, L.chords);
     }

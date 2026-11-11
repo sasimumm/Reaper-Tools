@@ -172,6 +172,7 @@ bool coversSuggestion(const Note &n, double start, double end, double pitch) {
 }
 
 Layout computeLayout(int width, int height, bool panelWanted, unsigned folded) {
+    const int regionsH = folded & LANE_REGIONS ? FOLDED_H : REGIONS_H;
     const int chordsH = folded & LANE_CHORDS ? FOLDED_H : CHORDS_H;
     const int lyricsH = folded & LANE_LYRICS ? FOLDED_H : LYRICS_H;
     const int overviewH = folded & LANE_OVERVIEW ? FOLDED_H : OVERVIEW_H;
@@ -183,7 +184,7 @@ Layout computeLayout(int width, int height, bool panelWanted, unsigned folded) {
     L.panelShown = panelWanted && c.r >= KB_W + PANEL_W + 100; // at least 100 points of notes
 
     // the notes area, kept at least a point wide and high; the other areas line up with it
-    const int top = TOOLBAR_H + RULER_H + chordsH;
+    const int top = TOOLBAR_H + RULER_H + regionsH + chordsH;
     const int notesR = std::max(KB_W + 1, c.r - (L.panelShown ? PANEL_W : 0));
     const int notesB = std::max(top + 1, c.b - STATUS_H - overviewH - lyricsH);
     const Rect n = {KB_W, top, notesR, notesB};
@@ -191,7 +192,8 @@ Layout computeLayout(int width, int height, bool panelWanted, unsigned folded) {
     L.toolbar = {0, 0, c.r, TOOLBAR_H};
     L.notes = n;
     L.ruler = {n.l, TOOLBAR_H, n.r, TOOLBAR_H + RULER_H};
-    L.chords = {n.l, TOOLBAR_H + RULER_H, n.r, n.t};
+    L.regions = {n.l, TOOLBAR_H + RULER_H, n.r, TOOLBAR_H + RULER_H + regionsH};
+    L.chords = {n.l, L.regions.b, n.r, n.t};
     L.lyrics = {n.l, n.b, n.r, n.b + lyricsH};
     L.overview = {n.l, n.b + lyricsH, n.r, n.b + lyricsH + overviewH};
     L.status = {0, L.overview.b, c.r, c.b};

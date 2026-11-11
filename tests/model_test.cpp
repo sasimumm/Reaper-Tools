@@ -83,7 +83,7 @@ int main() {
         const Layout L = computeLayout(1300, 760, true);
         assert(L.panelShown && !L.tooSmall);
         assert(L.toolbar.t == 0 && L.toolbar.r == 1300 && L.toolbar.b == L.ruler.t);
-        assert(L.ruler.b == L.chords.t && L.chords.b == L.notes.t);
+        assert(L.ruler.b == L.regions.t && L.regions.b == L.chords.t && L.chords.b == L.notes.t);
         assert(L.notes.b == L.lyrics.t && L.lyrics.b == L.overview.t && L.overview.b == L.status.t);
         assert(L.status.b == 760 && L.status.b - L.status.t == STATUS_H);
         assert(L.notes.l == KB_W && L.notes.r == L.panel.l && L.panel.r == 1300 &&
@@ -106,11 +106,12 @@ int main() {
                computeLayout(MIN_W, MIN_H - 1, true).tooSmall);
 
         // folded lanes become thin strips and give their room to the notes
-        const Layout f = computeLayout(1300, 760, true, LANE_CHORDS | LANE_OVERVIEW);
-        assert(f.chords.b - f.chords.t == FOLDED_H && f.overview.b - f.overview.t == FOLDED_H);
+        const Layout f = computeLayout(1300, 760, true, LANE_REGIONS | LANE_CHORDS | LANE_OVERVIEW);
+        assert(f.regions.b - f.regions.t == FOLDED_H && f.chords.b - f.chords.t == FOLDED_H &&
+               f.overview.b - f.overview.t == FOLDED_H);
         assert(f.lyrics.b - f.lyrics.t == LYRICS_H && f.overview.b == f.status.t);
         assert((f.notes.b - f.notes.t) - (L.notes.b - L.notes.t) ==
-               (CHORDS_H - FOLDED_H) + (OVERVIEW_H - FOLDED_H));
+               (REGIONS_H - FOLDED_H) + (CHORDS_H - FOLDED_H) + (OVERVIEW_H - FOLDED_H));
 
         // a negative size: too small, with an empty client area
         const Layout tiny = computeLayout(-5, 3, true);
@@ -240,7 +241,8 @@ int main() {
         assert(tones("Cadd9").tones == bits({0, 2, 4, 7}));
         assert(tones("G9").tones == bits({0, 2, 4, 7, 10}));
         assert(tones("Cm(maj7)").tones == bits({0, 3, 7, 11}));
-        assert(tones("Cmaj").tones == bits({0, 4, 7}) && tones("Cmaj6").tones == bits({0, 4, 7, 9}));
+        assert(tones("Cmaj").tones == bits({0, 4, 7}) &&
+               tones("Cmaj6").tones == bits({0, 4, 7, 9}));
         assert(tones("C\u0394").tones == bits({0, 4, 7, 11}));
         assert(tones("C5").tones == bits({0, 7}));
         const ChordTones slash = tones("C/E");

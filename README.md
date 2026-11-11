@@ -71,7 +71,8 @@ saved with the project, can be undone, and can also be edited in REAPER's MIDI e
   keyboard, contour, suggestions, readouts and the isolate filter all follow it.
 - Tempo mapping is left to REAPER's own tools (tempo markers, "create measure from time
   selection", SWS tempo tools); the grid follows the project tempo map.
-- With ReaChords installed, the chord items' chords show in a lane under the ruler.
+- The project's regions show in a lane under the ruler, in their colours.
+- With ReaChords installed, the chord items' chords show in a lane under it.
 
 ### Code
 
