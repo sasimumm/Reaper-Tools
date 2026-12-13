@@ -11,9 +11,8 @@ void loadNotes();  // the active take's notes into the editor
 void loadOtherVoices(bool force); // the other voices' notes, for display; force: even if unchanged
 // Writes the editor's notes to the take as one undo point, then reloads them; false if the take
 // changed since they were loaded (the edit is dropped).
-bool commitNotes();
-// Adds notes to voice v's take, creating its track and item if needed.
-void insertIntoVoice(int v, std::span<const Note> notes);
+// A move or batch of suggested notes may also target voices outside the editor.
+bool commitNotes(int moveTo = -1, std::span<const Note> additions = {});
 // Makes REAPER's selected tracks with MIDI items (and those in selected folders) the reference,
 // leaving out the voice tracks; false if there are none.
 bool pickReference();

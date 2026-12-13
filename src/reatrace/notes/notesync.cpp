@@ -154,7 +154,8 @@ NoteChanges diffNotes(std::span<const Note> loaded, std::span<const Note> edited
             continue;
         }
         const Note &o = loaded[static_cast<size_t>(n.idx)];
-        c.data |= n.start != o.start || n.end != o.end || n.pitch != o.pitch || n.lyric != o.lyric;
+        c.selection |= n.sel != o.sel;
+        c.data |= retimed(n, loaded) || n.lyric != o.lyric;
         c.lyrics |= n.lyric != o.lyric;
         reordered |=
             retimed(n, loaded); // reinserted: its place among notes starting together may change

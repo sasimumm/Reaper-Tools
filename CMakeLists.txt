@@ -142,6 +142,14 @@ add_executable(editor_test tests/editor_test.cpp src/reatrace/notes/editor.cpp)
 add_executable(notesync_test tests/notesync_test.cpp src/reatrace/notes/notesync.cpp)
 target_compile_options(notesync_test PRIVATE -UNDEBUG)
 
+add_executable(takesync_test tests/takesync_test.cpp src/reatrace/notes/takesync.cpp
+  src/reatrace/notes/notesync.cpp src/reatrace/notes/editor.cpp)
+target_include_directories(takesync_test SYSTEM PRIVATE vendor/reaper-sdk/sdk ${WDL})
+target_compile_options(takesync_test PRIVATE -UNDEBUG)
+if(NOT WIN32)
+  target_compile_definitions(takesync_test PRIVATE SWELL_PROVIDED_BY_APP)
+endif()
+
 add_executable(model_test tests/model_test.cpp src/reatrace/model.cpp src/reatrace/dsp/nsgt.cpp ${WDL}/fft.c)
 target_include_directories(model_test SYSTEM PRIVATE ${WDL})
 target_compile_options(model_test PRIVATE -UNDEBUG)
@@ -181,7 +189,7 @@ target_link_libraries(isolate_test PRIVATE eel2)
 target_compile_options(isolate_test PRIVATE -UNDEBUG)
 
 # the self-checks include ReaTrace's headers the same way
-set(TESTS nsgt_test editor_test notesync_test model_test contour_test isolate_test accelerate_test)
+set(TESTS nsgt_test editor_test notesync_test takesync_test model_test contour_test isolate_test accelerate_test)
 if(APPLE)
   list(APPEND TESTS estimate_test)
 endif()

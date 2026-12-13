@@ -4,9 +4,13 @@
 
 #include "index.h"
 #include "notes/notesync.h"
+#include "shared/guard.h"
+#include "shared/undo.h"
 #include <array>
+#include <climits>
 #include <span>
 #include <sstream>
+#include <stdexcept>
 
 // Each voice's notes as read from its take, by take index. In the editor a note's idx is its voice's
 // offset plus its take index, so the editor's take indices are unique across voices.
@@ -20,7 +24,31 @@ MediaItem_Take *midiTake() {
     if (g_session.midi && !ValidatePtr2(NULL, g_session.midi, "MediaItem*")) {
         g_session.midi = NULL;
     }
-    return g_session.midi ? GetActiveTake(g_session.midi) : NULL;
+    MediaItem_Take *take = g_session.midi ? GetActiveTake(g_session.midi) : NULL;
+    return take && TakeIsMIDI(take) ? take : NULL;
+}
+
+static void requireMidi(bool ok) {
+    if (!ok) {
+        throw std::runtime_error("REAPER rejected a MIDI operation");
+    }
+}
+
+// Both MIDI APIs may report the required size or fill the caller's buffer.
+static std::string midiBytes(auto read) {
+    std::string bytes(1024, '\0');
+    for (;;) {
+        const int capacity = static_cast<int>(bytes.size());
+        int size = capacity;
+        const bool ok = read(bytes.data(), &size);
+        requireMidi(size >= 0 && (ok || size > capacity));
+        if (size < capacity - 1) {
+            bytes.resize(idx(size));
+            return bytes;
+        }
+        requireMidi(std::max(size, capacity) <= INT_MAX / 2);
+        bytes.resize(idx(std::max(size, capacity)) * 2);
+    }
 }
 
 // Take over REAPER's MIDI API.
@@ -32,7 +60,8 @@ class ReaperTake : public Take {
 
     std::string hash() override {
         char h[128] = "";
-        MIDI_GetHash(m_take, false, h, sizeof(h)); // includes text events, so lyric edits count
+        requireMidi(MIDI_GetHash(m_take, false, h,
+                                 sizeof(h))); // includes text events, so lyric edits count
         return h;
     }
 
@@ -52,7 +81,8 @@ class ReaperTake : public Take {
             double time = 0, beat = 0, bpm = 0;
             int measure = 0, num = 0, den = 0;
             bool linear = false;
-            GetTempoTimeSigMarker(NULL, i, &time, &measure, &beat, &bpm, &num, &den, &linear);
+            requireMidi(
+                GetTempoTimeSigMarker(NULL, i, &time, &measure, &beat, &bpm, &num, &den, &linear));
             snprintf(buf, sizeof(buf), "%.12g %d %.12g %.12g %d/%d %d;", time, measure, beat, bpm,
                      num, den, linear ? 1 : 0);
             out += buf;
@@ -64,53 +94,52 @@ class ReaperTake : public Take {
     double toPPQ(double time) override { return MIDI_GetPPQPosFromProjTime(m_take, time); }
 
     int noteCount() override {
-        int notes = 0;
+        int notes = -1;
         MIDI_CountEvts(m_take, &notes, NULL, NULL);
+        requireMidi(notes >= 0);
         return notes;
     }
 
     NoteEvent note(int i) override {
         NoteEvent e = {0, 0, 0, false};
-        MIDI_GetNote(m_take, i, &e.sel, &e.muted, &e.start, &e.end, &e.chan, &e.pitch, &e.vel);
+        requireMidi(
+            MIDI_GetNote(m_take, i, &e.sel, &e.muted, &e.start, &e.end, &e.chan, &e.pitch, &e.vel));
         return e;
     }
 
     int textCount() override {
-        int texts = 0;
+        int texts = -1;
         MIDI_CountEvts(m_take, NULL, NULL, &texts);
+        requireMidi(texts >= 0);
         return texts;
     }
 
     bool text(int i, TextEvent *out) override {
-        std::array<char, 1024> msg{};
-        int size = static_cast<int>(msg.size()) - 1;
-        if (!MIDI_GetTextSysexEvt(m_take, i, &out->sel, &out->muted, &out->ppq, &out->type,
-                                  msg.data(), &size)) {
-            return false;
-        }
-        // terminate within the buffer, whatever size comes back
-        msg[idx(std::max(0, std::min(size, static_cast<int>(msg.size()) - 1)))] = 0;
-        out->text = msg.data();
+        out->text = midiBytes([&](char *buf, int *size) {
+            return MIDI_GetTextSysexEvt(m_take, i, &out->sel, &out->muted, &out->ppq, &out->type,
+                                        buf, size);
+        });
         return true;
     }
 
     void selectNote(int i, bool sel) override {
         const bool noSort = true;
-        MIDI_SetNote(m_take, i, &sel, NULL, NULL, NULL, NULL, NULL, NULL, &noSort);
+        requireMidi(MIDI_SetNote(m_take, i, &sel, NULL, NULL, NULL, NULL, NULL, NULL, &noSort));
     }
 
-    void deleteNote(int i) override { MIDI_DeleteNote(m_take, i); }
+    void deleteNote(int i) override { requireMidi(MIDI_DeleteNote(m_take, i)); }
 
     void insertNote(const NoteEvent &n) override {
         const bool noSort = true;
-        MIDI_InsertNote(m_take, n.sel, n.muted, n.start, n.end, n.chan, n.pitch, n.vel, &noSort);
+        requireMidi(MIDI_InsertNote(m_take, n.sel, n.muted, n.start, n.end, n.chan, n.pitch, n.vel,
+                                    &noSort));
     }
 
-    void deleteText(int i) override { MIDI_DeleteTextSysexEvt(m_take, i); }
+    void deleteText(int i) override { requireMidi(MIDI_DeleteTextSysexEvt(m_take, i)); }
 
     void insertText(const TextEvent &t) override {
-        MIDI_InsertTextSysexEvt(m_take, t.sel, t.muted, t.ppq, t.type, t.text.c_str(),
-                                static_cast<int>(t.text.size()));
+        requireMidi(MIDI_InsertTextSysexEvt(m_take, t.sel, t.muted, t.ppq, t.type, t.text.c_str(),
+                                            static_cast<int>(t.text.size())));
     }
 
     void sort() override { MIDI_Sort(m_take); }
@@ -128,9 +157,27 @@ static TakeSnapshot snapshotOf(MediaItem_Take *take) {
     return snapshotOf(t);
 }
 
-// INT-4: notes drawn, moved or accepted past the item's edges would be hidden and silent, so the
-// item grows to cover them (both edges; events keep their project times).
-static void fitItemToNotes(MediaItem_Take *take) {
+// Restoring the raw stream preserves unrelated events and their exact ordering.
+struct MidiBackup {
+    MediaItem_Take *take = nullptr;
+    std::string bytes;
+    bool resized = false;
+    double startQN = 0, endQN = 0;
+
+    void restore() const {
+        if (resized && !MIDI_SetItemExtents(GetMediaItemTake_Item(take), startQN, endQN)) {
+            ReportFailure("restore MIDI", "could not restore item length");
+        }
+        if (!MIDI_SetAllEvts(take, bytes.data(), static_cast<int>(bytes.size()))) {
+            ReportFailure("restore MIDI",
+                          "could not restore events. Check the project and undo the edit");
+        }
+    }
+};
+
+// Grow either edge to cover notes that would otherwise be hidden and silent.
+static void fitItemToNotes(MidiBackup &backup) {
+    MediaItem_Take *take = backup.take;
     MediaItem *item = GetMediaItemTake_Item(take);
     const double pos = GetMediaItemInfo_Value(item, "D_POSITION");
     const double end = pos + GetMediaItemInfo_Value(item, "D_LENGTH");
@@ -138,13 +185,18 @@ static void fitItemToNotes(MediaItem_Take *take) {
     // the notes' extent, project seconds
     ReaperTake t(take);
     double a = pos, b = end;
-    for (int i = 0; i < t.noteCount(); i++) {
+    const int count = t.noteCount();
+    for (int i = 0; i < count; i++) {
         const Take::NoteEvent n = t.note(i);
         a = std::min(a, t.toTime(n.start));
         b = std::max(b, t.toTime(n.end));
     }
     if (a < pos || b > end) {
-        MIDI_SetItemExtents(item, TimeMap2_timeToQN(NULL, a), TimeMap2_timeToQN(NULL, b));
+        backup.startQN = TimeMap2_timeToQN(NULL, pos);
+        backup.endQN = TimeMap2_timeToQN(NULL, end);
+        backup.resized = true;
+        requireMidi(
+            MIDI_SetItemExtents(item, TimeMap2_timeToQN(NULL, a), TimeMap2_timeToQN(NULL, b)));
     }
 }
 
@@ -242,9 +294,8 @@ void loadOtherVoices(bool force) {
 // changes). If a take changed since the notes were loaded (an action or script during a drag, an
 // item moved, the tempo changed), the edit is dropped and the notes reloaded: the loaded notes
 // refer to its events by index and would overwrite the wrong ones. False if it was dropped.
-bool commitNotes() {
+static bool writeVoices(int moveTo, std::span<const Note> additions) {
     if (notesStale()) {
-        loadNotes();
         return false;
     }
 
@@ -268,7 +319,8 @@ bool commitNotes() {
         }
     }
     for (Note n : g_session.ed.notes) {
-        const int v = noteVoice(n), from = n.idx >= 0 ? origin(n.idx) : -1;
+        const int v = moveTo >= 0 && n.sel ? moveTo : noteVoice(n);
+        const int from = n.idx >= 0 ? origin(n.idx) : -1;
         if (from == v) {
             n.idx -= g_offset[idx(v)];
         } else {
@@ -279,71 +331,73 @@ bool commitNotes() {
         }
         edited[idx(v)].push_back(n);
     }
+    for (const Note &n : additions) {
+        edited[idx(n.voice)].push_back(n);
+    }
     std::array<NoteChanges, WINDOW_VOICES> changes;
     bool data = false;
     for (int v = 0; v < WINDOW_VOICES; v++) {
         changes[idx(v)] = diffNotes(g_loaded[idx(v)], edited[idx(v)], deleted[idx(v)]);
         data |= changes[idx(v)].data;
     }
-    if (data) {
-        Undo_BeginBlock2(NULL);
-    }
-
-    bool written = true;
-    for (int v = 0; v < WINDOW_VOICES; v++) {
-        if (!(g_session.editing >> v & 1)) {
-            continue;
-        }
-        // no notes item yet: create one when there is something to write. One may have been made
-        // elsewhere since (a script during a drag): then its notes are read, and the editor's (all
-        // new) go on top of them, trimmed against them as any edit.
-        MediaItem_Take *take = takeOf(v);
-        TakeSnapshot loadedFrom = g_session.snapshot[idx(v)];
-        std::vector<Note> loaded = g_loaded[idx(v)];
-        if (!take && changes[idx(v)].data) {
-            MediaItem *found = VoiceItem(g_session.audio, v, false);
-            MediaItem *item = found ? found : VoiceItem(g_session.audio, v, true);
-            if (v == g_session.voice) {
-                g_session.midi = item;
+    UndoBlock undo(data ? "ReaTrace: edit notes" : nullptr);
+    std::vector<MidiBackup> backups;
+    try {
+        // Write the destination first so a missing voice never costs the source its notes.
+        for (int k = 0; k < WINDOW_VOICES; k++) {
+            const int v = (std::max(0, moveTo) + k) % WINDOW_VOICES;
+            const size_t i = idx(v);
+            if (!changes[i].data && !changes[i].selection) {
+                continue;
             }
-            take = item ? GetActiveTake(item) : NULL;
-            if (take) {
-                ReaperTake t(take);
-                loadedFrom = snapshotOf(t);
+            MediaItem_Take *take = takeOf(v);
+            if (!take && !g_session.snapshot[i].take) {
+                MediaItem *item = VoiceItem(g_session.audio, v, true);
+                if (v == g_session.voice) {
+                    g_session.midi = item;
+                }
+                take = item ? GetActiveTake(item) : NULL;
+            }
+            requireMidi(take && TakeIsMIDI(take));
+            ReaperTake t(take);
+            TakeSnapshot snap = g_session.snapshot[i];
+            std::vector<Note> loaded = g_loaded[i];
+            if (!snap.take) { // a new item, or a destination outside the editor
+                snap = snapshotOf(t);
                 loaded = readNotes(t);
-                edited[idx(v)].insert(edited[idx(v)].begin(), loaded.begin(), loaded.end());
+                auto &notes = edited[i];
+                notes.insert(notes.begin(), loaded.begin(), loaded.end());
+                if (v == moveTo) {
+                    for (size_t j = 0; j < loaded.size(); j++) {
+                        notes[j].sel = false;
+                    }
+                }
+            }
+            backups.push_back({take, midiBytes([&](char *buf, int *size) {
+                                   return MIDI_GetAllEvts(take, buf, size);
+                               })});
+            requireMidi(writeNotes(t, snap, loaded, edited[i], deleted[i], g_session.ed.velocity));
+            if (changes[i].data) {
+                fitItemToNotes(backups.back());
             }
         }
-        if (!take) {
-            written &= !changes[idx(v)].data;
-            continue;
+    } catch (...) {
+        for (auto it = backups.rbegin(); it != backups.rend(); ++it) {
+            it->restore();
         }
-        ReaperTake t(take);
-        const bool ok = writeNotes(t, loadedFrom, loaded, edited[idx(v)], deleted[idx(v)],
-                                   g_session.ed.velocity);
-        if (ok && changes[idx(v)].data) {
-            fitItemToNotes(take);
-        }
-        written &= ok;
+        throw;
     }
-
-    if (data) {
-        Undo_EndBlock2(NULL, "ReaTrace: edit notes", UNDO_STATE_ITEMS);
-        UpdateArrange();
-    }
-    loadNotes();
-    return written;
+    return true;
 }
 
-// Notes straight into another voice's take (its track and item are created if needed).
-void insertIntoVoice(int v, std::span<const Note> notes) {
-    MediaItem *item = VoiceItem(g_session.audio, v, true);
-    MediaItem_Take *take = item ? GetActiveTake(item) : NULL;
-    if (take) {
-        ReaperTake t(take);
-        appendNotes(t, notes, g_session.ed.velocity);
-        fitItemToNotes(take);
+bool commitNotes(int moveTo, std::span<const Note> additions) {
+    const bool written =
+        guarded("MIDI edit", false, [&] { return writeVoices(moveTo, additions); });
+    loadNotes();
+    if (moveTo >= 0 || !additions.empty()) {
+        loadOtherVoices(true);
     }
+    return written;
 }
 
 // --- reference tracks ------------------------------------------------------------

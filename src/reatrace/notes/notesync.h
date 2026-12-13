@@ -9,13 +9,13 @@
 #include "notes/editor.h"
 
 // A MIDI take's notes and text events, by index. Positions are in PPQ (MIDI ticks); toTime/toPPQ
-// convert to and from project seconds.
+// convert to and from project seconds. Host errors throw so the caller can roll back all voices.
 class Take {
   public:
     struct NoteEvent {
-        double start, end; // PPQ
-        int pitch;
-        bool sel;
+        double start = 0, end = 0; // PPQ
+        int pitch = 0;
+        bool sel = false;
         int vel = 96, chan = 0;
         bool muted = false;
     };
@@ -80,7 +80,8 @@ bool trimOverlaps(std::vector<Note> &notes, std::vector<int> &deleted,
 
 // What writing `edited` over `loaded` (as read by readNotes) would change.
 struct NoteChanges {
-    bool data = false;   // notes or lyrics: worth an undo point (selection alone isn't)
+    bool data = false; // notes or lyrics: worth an undo point (selection alone isn't)
+    bool selection = false;
     bool lyrics = false; // the lyric events need rewriting
 };
 NoteChanges diffNotes(std::span<const Note> loaded, std::span<const Note> edited,

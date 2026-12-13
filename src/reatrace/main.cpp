@@ -57,6 +57,8 @@
 #define REAPERAPI_WANT_GetTrackName
 #define REAPERAPI_WANT_InsertTrackAtIndex
 #define REAPERAPI_WANT_Main_OnCommand
+#define REAPERAPI_WANT_MIDI_GetAllEvts
+#define REAPERAPI_WANT_MIDI_SetAllEvts
 #define REAPERAPI_WANT_MIDI_CountEvts
 #define REAPERAPI_WANT_MIDI_DeleteNote
 #define REAPERAPI_WANT_MIDI_GetHash
@@ -121,6 +123,7 @@
 
 #include "shared/guard.h"
 #include "shared/menu.h"
+#include "shared/undo.h"
 #include "ui/window.h"
 
 // Voice v lives on the v-th track below the audio track, created as "ReaTrace notes" for the lead,
@@ -204,8 +207,12 @@ static MediaTrack *voiceTrack(MediaItem *audio, int voice, bool create) {
         return NULL;
     }
 
+    const int count = CountTracks(NULL);
     InsertTrackAtIndex(idx, true);
     MediaTrack *tr = GetTrack(NULL, idx);
+    if (!tr || CountTracks(NULL) <= count) {
+        return NULL;
+    }
     std::string name = voiceTrackName(voice);
     GetSetMediaTrackInfo_String(tr, "P_NAME", name.data(), true);
     tagVoiceTrack(tr, voice);
@@ -223,18 +230,18 @@ MediaItem *VoiceItem(MediaItem *audio, int voice, bool create) {
         return midi;
     }
 
-    Undo_BeginBlock2(NULL);
     if (!tr) {
         tr = voiceTrack(audio, voice, true);
     }
     const bool qn = false; // pos and len are in seconds
+    if (!tr) {
+        return NULL;
+    }
     midi = CreateNewMIDIItemInProj(tr, pos, pos + len, &qn);
     if (midi) {
         // timebase time: tempo edits don't move the item
         SetMediaItemInfo_Value(midi, "C_BEATATTACHMODE", 0);
     }
-    Undo_EndBlock2(NULL, "ReaTrace: create notes item", -1);
-    UpdateArrange();
     return midi;
 }
 
@@ -273,7 +280,8 @@ static void openSelected() {
     }
 
     const int voice = take && TakeIsMIDI(take) ? voiceOfTrack(GetMediaItem_Track(item)) : 0;
-    if (voice == 0) {
+    if (voice == 0 && !VoiceItem(audio, 0, false)) {
+        UndoBlock undo("ReaTrace: create notes item");
         VoiceItem(audio, 0, true); // the lead's track and item, so there is somewhere to listen
     }
     Window_Open(audio, voice);

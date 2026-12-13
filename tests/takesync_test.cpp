@@ -1,0 +1,131 @@
+// Simulate host failures that the in-memory Take in notesync_test cannot exercise.
+#define REAPERAPI_IMPLEMENT
+#include "notes/takesync.h"
+#include "shared/guard.h"
+#include <cassert>
+
+static int source = 1, destination = 0;
+static bool available = false;
+static int &count(MediaItem_Take *take) { return *reinterpret_cast<int *>(take); }
+
+MediaItem *VoiceItem(MediaItem *, int voice, bool) {
+    return voice == 1 && available ? reinterpret_cast<MediaItem *>(&destination) : nullptr;
+}
+void redraw() {}
+void ReportFailure(const char *, const char *) noexcept {}
+
+int main() {
+    static int undo = 0;
+    Undo_BeginBlock2 = [](ReaProject *) { ++undo; };
+    Undo_EndBlock2 = [](ReaProject *, const char *, int) { --undo; };
+    UpdateArrange = [] {};
+    ValidatePtr2 = [](ReaProject *, void *, const char *) { return true; };
+    TakeIsMIDI = [](MediaItem_Take *) { return true; };
+    GetActiveTake = [](MediaItem *item) { return reinterpret_cast<MediaItem_Take *>(item); };
+    GetMediaItemTake_Item = [](MediaItem_Take *take) {
+        return reinterpret_cast<MediaItem *>(take);
+    };
+    GetMediaItemInfo_Value = [](MediaItem *, const char *key) {
+        return std::string_view(key) == "D_LENGTH" ? 10. : 0.;
+    };
+    GetMediaItemTakeInfo_Value = [](MediaItem_Take *, const char *) { return 0.; };
+    TimeMap2_QNToTime = [](ReaProject *, double t) { return t; };
+    CountTempoTimeSigMarkers = [](ReaProject *) { return 0; };
+    MIDI_GetHash = [](MediaItem_Take *t, bool, char *p, int) {
+        *p = static_cast<char>('0' + count(t));
+        return true;
+    };
+    static bool rejectBackup = false;
+    MIDI_GetAllEvts = [](MediaItem_Take *t, char *buf, int *size) {
+        if (rejectBackup) {
+            return false;
+        }
+        *size = 1;
+        *buf = static_cast<char>(count(t));
+        return true;
+    };
+    MIDI_SetAllEvts = [](MediaItem_Take *t, const char *buf, int size) {
+        assert(size == 1);
+        count(t) = static_cast<unsigned char>(*buf);
+        return true;
+    };
+    static bool lyric = false;
+    MIDI_CountEvts = [](MediaItem_Take *t, int *notes, int *, int *texts) {
+        if (notes) {
+            *notes = count(t);
+        }
+        if (texts) {
+            *texts = lyric ? 1 : 0;
+        }
+        return 1;
+    };
+    MIDI_GetNote = [](MediaItem_Take *, int, bool *sel, bool *, double *, double *end, int *,
+                      int *pitch, int *) {
+        *sel = true;
+        *end = 1;
+        *pitch = 60;
+        return true;
+    };
+    MIDI_GetProjTimeFromPPQPos =
+        MIDI_GetPPQPosFromProjTime = [](MediaItem_Take *, double p) { return p; };
+    static bool rejectDelete = false, rejectInsert = true;
+    MIDI_DeleteNote = [](MediaItem_Take *t, int) {
+        if (rejectDelete) {
+            return false;
+        }
+        --count(t);
+        return true;
+    };
+    MIDI_InsertNote = [](MediaItem_Take *t, bool, bool, double, double, int, int, int,
+                         const bool *) {
+        if (rejectInsert) {
+            return false;
+        }
+        ++count(t);
+        return true;
+    };
+    MIDI_Sort = [](MediaItem_Take *) {};
+    g_session.midi = reinterpret_cast<MediaItem *>(&source);
+    loadNotes();
+    assert(!commitNotes(1)); // unavailable destination
+    assert(source == 1 && destination == 0 && undo == 0);
+    g_session.ed.notes.front().pitch++;
+    assert(!commitNotes()); // deleted but could not reinsert
+    assert(source == 1 && g_session.ed.notes.front().pitch == 60 && undo == 0);
+
+    available = true;
+    rejectInsert = false;
+    rejectDelete = true;
+    assert(!commitNotes(1)); // destination written, source deletion rejected
+    assert(source == 1 && destination == 0 && undo == 0);
+    rejectDelete = false;
+    rejectBackup = true;
+    assert(!commitNotes(1));
+    assert(source == 1 && destination == 0 && undo == 0);
+    rejectBackup = false;
+    assert(commitNotes(1));
+    assert(source == 0 && destination == 1 && undo == 0);
+
+    // Rewriting lyrics after adding a note must preserve the complete event.
+    static int rewritten = 0;
+    lyric = true;
+    MIDI_GetTextSysexEvt = [](MediaItem_Take *, int, bool *, bool *, double *, int *type, char *buf,
+                              int *size) {
+        *type = LYRIC_EVENT;
+        std::fill_n(buf, std::min(*size, 1400), 'x');
+        *size = 1400;
+        return true;
+    };
+    MIDI_DeleteTextSysexEvt = [](MediaItem_Take *, int) { return true; };
+    MIDI_InsertTextSysexEvt = [](MediaItem_Take *, bool, bool, double, int, const char *,
+                                 int size) {
+        rewritten = size;
+        return true;
+    };
+    g_session.voice = 1;
+    g_session.midi = VoiceItem(nullptr, 1, false);
+    loadNotes();
+    g_session.ed.notes.push_back({2, 3, 64});
+    assert(commitNotes());
+    assert(rewritten == 1400);
+}

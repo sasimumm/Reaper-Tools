@@ -297,50 +297,22 @@ void acceptVisibleSuggestions() {
         return;
     }
     const Rect n = noteArea();
-    std::array<std::vector<Note>, WINDOW_VOICES> byVoice;
-    const std::vector<Segment> &sug = suggestions();
+    std::vector<Note> additions;
+    const auto &sug = suggestions();
     for (size_t i = 0; i < sug.size(); i++) {
         const Segment &sg = sug[i];
-        const double a = frameTime(sg.f0), b = frameTime(sg.f1 + 1);
         const int v = suggestionVoice(i);
         if (v < 0 || !visibleSuggestion(i, n, segmentRect(sg))) {
             continue;
         }
-        byVoice[idx(v)].push_back({a, b, static_cast<int>(lround(sg.pitch)), false, -1});
+        Note nt = {
+            frameTime(sg.f0), frameTime(sg.f1 + 1), static_cast<int>(lround(sg.pitch)), false, -1
+        };
+        nt.voice = v;
+        additions.push_back(nt);
     }
-
-    // voices not in the editor have their takes written directly, so they need an undo block of
-    // their own; the edited voices' notes go through commitNotes()
-    const auto inEditor = [](int v) { return (g_session.editing >> v & 1) != 0; };
-    bool others = false;
-    for (int v = 0; v < WINDOW_VOICES; v++) {
-        others |= !inEditor(v) && !byVoice[idx(v)].empty();
-    }
-    if (others) {
-        Undo_BeginBlock2(NULL);
-    }
-    bool own = false;
-    for (int v = 0; v < WINDOW_VOICES; v++) {
-        if (byVoice[idx(v)].empty()) {
-            continue;
-        }
-        if (!inEditor(v)) {
-            insertIntoVoice(v, byVoice[idx(v)]);
-            continue;
-        }
-        for (Note nt : byVoice[idx(v)]) {
-            nt.voice = v;
-            g_session.ed.notes.push_back(nt);
-        }
-        own = true;
-    }
-    if (own) {
-        commitNotes();
-    }
-    if (others) {
-        Undo_EndBlock2(NULL, "ReaTrace: accept suggested notes", UNDO_STATE_ITEMS);
-        UpdateArrange();
-        loadOtherVoices(true);
+    if (!additions.empty()) {
+        commitNotes(-1, additions);
     }
 }
 
@@ -375,31 +347,11 @@ void paste() {
 // The selected notes into voice v at the same times (lyrics and MIDI properties kept), as one
 // undo point; v becomes the edited voice, with them selected.
 void moveSelectedToVoice(int v) {
-    if (notesStale()) { // the selection may no longer be what the take holds
-        loadNotes();
-        return;
+    const bool move = std::ranges::any_of(
+        g_session.ed.notes, [v](const Note &n) { return n.sel && noteVoice(n) != v; });
+    if (move && commitNotes(v)) {
+        selectVoice(v);
     }
-    std::vector<Note> clip = g_session.ed.copySelected();
-    if (std::ranges::all_of(clip, [v](const Note &n) { return noteVoice(n) == v; })) {
-        return;
-    }
-    for (Note &n : clip) {
-        n.voice = v;
-    }
-    double first = clip[0].start;
-    for (const Note &n : clip) {
-        first = std::min(first, n.start);
-    }
-    Undo_BeginBlock2(NULL);
-    g_session.ed.deleteSelected();
-    if (!commitNotes()) { // not deleted here: copying them would duplicate them
-        Undo_EndBlock2(NULL, "ReaTrace: move notes to another voice", UNDO_STATE_ITEMS);
-        return;
-    }
-    selectVoice(v);
-    g_session.ed.paste(clip, first);
-    commitNotes();
-    Undo_EndBlock2(NULL, "ReaTrace: move notes to another voice", UNDO_STATE_ITEMS);
 }
 
 // The first key signature in the saved project file, read again when the file changes. REAPER
