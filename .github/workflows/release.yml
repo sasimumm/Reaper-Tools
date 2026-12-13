@@ -16,6 +16,26 @@ jobs:
         with:
           submodules: true
 
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: src/logicx-to-reaper/go.mod
+          cache-dependency-path: src/logicx-to-reaper/go.sum
+
+      - name: Check Logic converter
+        working-directory: src/logicx-to-reaper
+        run: |
+          go test ./...
+          go vet ./...
+
+      # clang-tidy needs one architecture per compile command.
+      - name: Check C++ sources
+        run: |
+          brew list --versions llvm || brew install llvm
+          cmake -S . -B checks -DCMAKE_BUILD_TYPE=Release \
+            -DCLANG_TIDY="$(brew --prefix llvm)/bin/clang-tidy" \
+            -DCLANG_FORMAT="$(brew --prefix llvm)/bin/clang-format"
+          cmake --build checks --target format-check lint
+
       # Universal (Apple Silicon and Intel); 13.3 is the oldest macOS with the cblas_sgemm we use.
       - name: Build
         run: |
