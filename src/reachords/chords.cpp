@@ -710,12 +710,13 @@ static void insertItem() {
     SetMediaItemInfo_Value(it, "C_BEATATTACHMODE", 1); // timebase beats (position, length, rate)
 
     MediaItem_Take *tk = AddTakeToMediaItem(it);
-    if (!tk || !SetMediaItemTake_Source(tk, src.get())) {
+    ChordSource *source = src.release();
+    if (!tk || !SetMediaItemTake_Source(tk, source)) {
+        delete source;
         DeleteTrackMediaItem(tr, it);
         ReportFailure("insert chord item", "could not create chord take");
         return;
     }
-    (void)src.release(); // owned by the take
 
     char name[] = "Chords";
     GetSetMediaItemTakeInfo_String(tk, "P_NAME", name, true);
