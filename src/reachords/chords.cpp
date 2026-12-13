@@ -66,6 +66,8 @@ struct Placement {
     double start = 0, end = 0; // item start and end, project seconds
 };
 
+static void endEdit(bool commit);
+
 // The chord item's media source. It plays silence; REAPER calls Extended() to paint the item and
 // pass it mouse input (the "inline editor"). REAPER owns instances once they are set on a take.
 class ChordSource : public PCM_source {
@@ -129,6 +131,7 @@ class ChordSource : public PCM_source {
     // Reads what saveState() wrote, up to the block's closing ">".
     int loadState(const char *, ProjectStateContext *ctx) {
         static constexpr std::string_view LENGTH = "LENGTH ", BEAT = "BEAT ";
+        m_drag = -1;
         chords.clear();
         char line[4096];
         while (ctx->GetLine(line, sizeof(line)) == 0) {
@@ -240,10 +243,12 @@ class ChordSource : public PCM_source {
     bool setChord(double qn, const std::string &name) {
         const int i = chordAt(qn);
         if (i >= 0 && name.empty()) {
+            m_drag = -1;
             chords.erase(chords.begin() + i);
         } else if (i >= 0 && chords[static_cast<size_t>(i)].name != name) {
             chords[static_cast<size_t>(i)].name = name;
         } else if (i < 0 && !name.empty()) {
+            m_drag = -1;
             chords.insert(std::upper_bound(chords.begin(), chords.end(), qn,
                                            [](double v, const ChordChange &c) { return v < c.qn; }),
                           {qn, name});
@@ -290,14 +295,20 @@ class ChordSource : public PCM_source {
 
         // stay a little apart from the neighbours, so the order (and chordAt) holds
         const size_t i = static_cast<size_t>(m_drag);
+        if (i >= chords.size()) {
+            return;
+        }
         const double lo = i > 0 ? chords[i - 1].qn + 1e-3 : -1e9;
         const double hi = i + 1 < chords.size() ? chords[i + 1].qn - 1e-3 : 1e9;
-        chords[i].qn = std::clamp(TimeMap2_timeToQN(NULL, t) - p.qn0, lo, hi);
+        if (lo <= hi) {
+            chords[i].qn = std::clamp(TimeMap2_timeToQN(NULL, t) - p.qn0, lo, hi);
+        }
     }
 
     // Ends a drag, with an undo point if the chord moved.
     void endDrag() {
-        if (m_drag >= 0 && chords[static_cast<size_t>(m_drag)].qn != m_dragFrom) {
+        if (m_drag >= 0 && static_cast<size_t>(m_drag) < chords.size() &&
+            chords[static_cast<size_t>(m_drag)].qn != m_dragFrom) {
             Undo_OnStateChange("ReaChords: move chord change");
         }
         m_drag = -1;
@@ -319,6 +330,7 @@ class ChordSource : public PCM_source {
             *static_cast<HCURSOR *>(pi->extraParms[0]) = LoadCursor(NULL, IDC_SIZEWE);
             return 1;
         case WM_LBUTTONDOWN:
+            endEdit(true); // finish any deletion before saving a chord index
             // on a chord change: drag it (capturing the mouse, so REAPER doesn't move the item)
             if (!pi || (m_drag = boundaryAt(pi)) < 0) {
                 return 0;
