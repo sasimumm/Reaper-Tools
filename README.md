@@ -44,6 +44,8 @@ the other), so either can be installed alone.
 
 ## ReaTrace
 
+![ReaTrace: notes drawn over a vocal's spectrogram, with the regions and chords lanes above](docs/reatrace.png)
+
 Right-click an audio item and choose **Open in ReaTrace** (or Extensions › ReaTrace, or the action
 **ReaTrace: Open spectrogram editor for selected item**). Notes go
 into a MIDI item on a "ReaTrace notes" track (with ReaSynth) below the audio track, so they are
@@ -141,6 +143,8 @@ as `UserPlugins/reatrace/nmp.mlmodelc`.
 
 ## ReaChords
 
+![ReaChords: a chord item above a vocal in the arrange view](docs/reachords.png)
+
 **Insert › New Chords Item** (also Extensions › ReaChords, or the action **ReaChords: Insert chord
 item**) adds a chord item on the selected track, over the time selection, else four bars from the
 edit cursor. Double-click in it to type a chord (Enter saves, Esc cancels,
@@ -156,7 +160,7 @@ source, drawing and editing).
 
 ## Third-party
 
+- Screenshots use Apple's royalty-free loop "Many Miracles Vocal Melody" (Logic Pro / GarageBand).
 - [basic-pitch](https://github.com/spotify/basic-pitch) by Spotify, Apache-2.0: its note model
   (`vendor/basic-pitch`, with LICENSE and NOTICE) confirms the note estimator's notes.
-- The note estimator follows the approach of the `transcribe` project (docs/NOTE-ESTIMATION.md there).
 - REAPER SDK and WDL/SWELL/EEL2 by Cockos.
