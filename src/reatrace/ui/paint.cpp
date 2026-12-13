@@ -10,6 +10,7 @@
 #include "index.h"
 #include "notes/commands.h"
 #include "notes/lyrics.h"
+#include "shared/platform.h"
 #include "ui/draw.h"
 #include "ui/panel.h"
 #include "ui/theme.h"
@@ -24,7 +25,7 @@ static const double EXPLAIN_DIM = 0.25;
 static const size_t MAX_GRID_LINES = 4000;
 
 // Drawing happens in device pixels: g_scale per point (2 on Retina). Layout stays in points.
-static HDC g_memdc; // the backbuffer, g_memw by g_memh device pixels
+static Backbuffer g_back; // g_memw by g_memh device pixels
 static int g_memw, g_memh, g_scale = 1;
 static int g_fontScale; // the scale g_font and g_mono were made for
 static HFONT g_font, g_mono;
@@ -317,7 +318,7 @@ static double levelDb(double pitch, double a, double b) {
             m = std::max(m, s.at(f, k));
         }
     }
-    return static_cast<double>(20 * log10(std::max(m, 1e-10f)));
+    return static_cast<double>(20 * std::log10(std::max(m, 1e-10f)));
 }
 
 // The pitch of the h-th overtone of pitch p (h = 1 is p itself).
@@ -676,7 +677,7 @@ static void drawStatus(Canvas &cv, HDC dc, const Layout &L) {
                 col[2] = buf;
                 const int bin = std::max(0, std::min(sp.bins - 1, iround(sp.binOfPitch(p))));
                 snprintf(buf, sizeof(buf), "%4.0f dB",
-                         static_cast<double>(20 * log10(std::max(1e-10f, sp.at(f, bin)))));
+                         static_cast<double>(20 * std::log10(std::max(1e-10f, sp.at(f, bin)))));
                 col[3] = buf;
             }
         }
@@ -1425,13 +1426,10 @@ static void drawOverview(Canvas &cv, std::span<ARGB> fb, int w, const Layout &L)
 
 // Makes the backbuffer (w by h device pixels) and the fonts for device scale S, when they changed.
 static void ensureBackbuffer(HDC hdc, int w, int h, int S) {
-    if (g_memdc && w == g_memw && h == g_memh && g_fontScale == S) {
+    if (g_back.dc && w == g_memw && h == g_memh && g_fontScale == S) {
         return;
     }
-    if (g_memdc) {
-        SWELL_DeleteGfxContext(g_memdc);
-    }
-    g_memdc = SWELL_CreateMemContext(hdc, w, h);
+    g_back.create(hdc, w, h);
     g_memw = w;
     g_memh = h;
     if (g_font && g_fontScale != S) {
@@ -1445,16 +1443,16 @@ static void ensureBackbuffer(HDC hdc, int w, int h, int S) {
     if (!g_font) {
         g_font = CreateFont(12 * S, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET,
                             OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, DEFAULT_QUALITY, DEFAULT_PITCH,
-                            "Helvetica");
+                            UI_FONT_NAME);
     }
     if (!g_mono) { // figures that don't shift as the mouse moves
         g_mono = CreateFont(11 * S, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET,
                             OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, DEFAULT_QUALITY, DEFAULT_PITCH,
-                            "Menlo");
+                            MONO_FONT_NAME);
     }
     g_fontScale = S;
-    if (g_memdc && g_font) {
-        SelectObject(g_memdc, g_font);
+    if (g_back.dc && g_font) {
+        SelectObject(g_back.dc, g_font);
     }
 }
 
@@ -1465,12 +1463,16 @@ void paint(HDC hdc) {
         return;
     }
     applyTheme();
+#ifdef __APPLE__
     g_scale = SWELL_IsRetinaHWND(g_ui.hwnd) ? 2 : 1;
+#else
+    g_scale = 1;
+#endif
     const int S = g_scale;
     const int w = (c.r * S + 3) & ~3; // SWELL backing stores are a multiple of 4 wide
     const int h = c.b * S;
     ensureBackbuffer(hdc, w, h, S);
-    ARGB *bits = g_memdc ? static_cast<ARGB *>(SWELL_GetCtxFrameBuffer(g_memdc)) : NULL;
+    ARGB *bits = static_cast<ARGB *>(g_back.pixels());
     if (!bits) {
         return;
     }
@@ -1480,7 +1482,7 @@ void paint(HDC hdc) {
 #pragma clang unsafe_buffer_usage end
     if (L.tooSmall) {
         std::ranges::fill(fb, opaque(g_theme.bg));
-        StretchBlt(hdc, 0, 0, c.r, c.b, g_memdc, 0, 0, c.r * S, c.b * S, SRCCOPY);
+        StretchBlt(hdc, 0, 0, c.r, c.b, g_back.dc, 0, 0, c.r * S, c.b * S, SRCCOPY);
         return;
     }
     syncViewOrigin();
@@ -1492,7 +1494,7 @@ void paint(HDC hdc) {
     cv.fill(0, n.b, c.r, c.b, g_theme.bg);
     cv.fill(0, n.t, n.l, n.b, g_theme.bg);
     cv.fill(n.r, n.t, c.r, n.b, g_theme.bg);
-    HDC dc = g_memdc;
+    HDC dc = g_back.dc;
     SetBkMode(dc, TRANSPARENT);
 
     // spectrogram, rendered again only when what it shows changed
@@ -1566,17 +1568,14 @@ void paint(HDC hdc) {
     drawToolbar(cv, dc, L);
 
     // 2:1 is SWELL's retina blit
-    StretchBlt(hdc, 0, 0, c.r, c.b, g_memdc, 0, 0, c.r * S, c.b * S, SRCCOPY);
+    StretchBlt(hdc, 0, 0, c.r, c.b, g_back.dc, 0, 0, c.r * S, c.b * S, SRCCOPY);
     if (g_ui.edit) {
         placeEdit(); // follow scrolling and zooming while typing a lyric
     }
 }
 
 void releasePaintCache() {
-    if (g_memdc) {
-        SWELL_DeleteGfxContext(g_memdc);
-    }
-    g_memdc = NULL;
+    g_back.destroy();
     g_memw = g_memh = 0;
     g_layerValid = false;
 }

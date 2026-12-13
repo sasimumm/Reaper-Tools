@@ -1,4 +1,5 @@
 // Self-check for note editing gestures: run `build/editor_test`.
+#include <algorithm>
 #include <array>
 #include <cassert>
 #include <cmath>
@@ -60,7 +61,7 @@ int main() {
 
     // Alt disables snapping.
     ed.mouseDown(v, v.x(2.0), v.y(62), 0);
-    ed.mouseUp(v, v.x(2.13), v.y(62), MOD_ALT);
+    ed.mouseUp(v, v.x(2.13), v.y(62), KEYMOD_ALT);
     assert(near(ed.notes[0].start, 1.63));
 
     // Shift locks a move to the axis it mostly went along, once past 10 px; releasing shift
@@ -68,14 +69,14 @@ int main() {
     ed.notes = {{1.0, 2.0, 60, true, -1}};
     ed.snap = [](double t) { return t; };
     ed.mouseDown(v, v.x(1.5), v.y(60), 0);
-    ed.mouseMove(v, v.x(1.5) + 30, v.y(60) - 8, MOD_SHIFT); // mostly right: time only
-    ed.mouseMove(v, v.x(1.5) + 30, v.y(63), MOD_SHIFT);
+    ed.mouseMove(v, v.x(1.5) + 30, v.y(60) - 8, KEYMOD_SHIFT); // mostly right: time only
+    ed.mouseMove(v, v.x(1.5) + 30, v.y(63), KEYMOD_SHIFT);
     assert(near(ed.notes[0].start, 1.3) && ed.notes[0].pitch == 60);
     ed.mouseUp(v, v.x(1.5) + 30, v.y(63), 0); // shift released: free again
     assert(near(ed.notes[0].start, 1.3) && ed.notes[0].pitch == 63);
     ed.mouseDown(v, v.x(1.8), v.y(63), 0);
-    ed.mouseMove(v, v.x(1.8) + 4, v.y(65), MOD_SHIFT); // mostly up: pitch only
-    ed.mouseUp(v, v.x(2.8), v.y(65), MOD_SHIFT);
+    ed.mouseMove(v, v.x(1.8) + 4, v.y(65), KEYMOD_SHIFT); // mostly up: pitch only
+    ed.mouseUp(v, v.x(2.8), v.y(65), KEYMOD_SHIFT);
     assert(near(ed.notes[0].start, 1.3) && ed.notes[0].pitch == 65);
     ed.snap = [](double t) { return round(t * 4) / 4; };
 
@@ -96,23 +97,23 @@ int main() {
 
     // Cmd+click toggles; shift+drag marquee selects what it touches.
     ed.notes = {{1, 2, 60, false, 0}, {3, 4, 60, false, 1}, {5, 6, 72, false, 2}};
-    ed.mouseDown(v, v.x(1.5), v.y(60), MOD_CMD);
-    ed.mouseUp(v, v.x(1.5), v.y(60), MOD_CMD);
+    ed.mouseDown(v, v.x(1.5), v.y(60), KEYMOD_CMD);
+    ed.mouseUp(v, v.x(1.5), v.y(60), KEYMOD_CMD);
     assert(ed.notes[0].sel && !ed.notes[1].sel);
-    ed.mouseDown(v, v.x(2.5), v.y(58), MOD_SHIFT);
-    ed.mouseUp(v, v.x(4.5), v.y(61), MOD_SHIFT);
+    ed.mouseDown(v, v.x(2.5), v.y(58), KEYMOD_SHIFT);
+    ed.mouseUp(v, v.x(4.5), v.y(61), KEYMOD_SHIFT);
     assert(!ed.notes[0].sel && ed.notes[1].sel && !ed.notes[2].sel);
 
     // Cmd+drag moves copies of the selection and the pressed note; the originals stay.
     {
         NoteEditor e;
         e.notes = {{1, 2, 60, true, 0, "la"}, {3, 4, 62, false, 1}, {5, 6, 64, false, 2}};
-        e.mouseDown(v, v.x(3.5), v.y(62), MOD_CMD);
-        e.mouseMove(v, v.x(5.5), v.y(62), MOD_CMD);
+        e.mouseDown(v, v.x(3.5), v.y(62), KEYMOD_CMD);
+        e.mouseMove(v, v.x(5.5), v.y(62), KEYMOD_CMD);
         e.cancel();
         assert(e.notes.size() == 3 && e.notes[0].sel && !e.notes[1].sel);
-        e.mouseDown(v, v.x(3.5), v.y(62), MOD_CMD);
-        assert(e.mouseUp(v, v.x(5.5), v.y(64), MOD_CMD));
+        e.mouseDown(v, v.x(3.5), v.y(62), KEYMOD_CMD);
+        assert(e.mouseUp(v, v.x(5.5), v.y(64), KEYMOD_CMD));
         assert(e.notes.size() == 5 && !e.notes[0].sel && !e.notes[1].sel);
         assert(near(e.notes[0].start, 1) && near(e.notes[1].start, 3) && e.notes[1].idx == 1);
         const Note &a = e.notes[3], &b = e.notes[4];
@@ -129,8 +130,8 @@ int main() {
         e.fromQN = [](double q) { return q <= 8 ? q / 2 : 4 + (q - 8); };
         e.cloneStep = [](double dq) { return round(dq); };
         e.notes = {{1, 1.5, 60, true, 0}, {2, 2.5, 62, true, 1}};
-        e.mouseDown(v, v.x(1.2), v.y(60), MOD_CMD);
-        assert(e.mouseUp(v, v.x(3.25), v.y(60), MOD_CMD)); // 2.05 s: 4.1 qn, rounded to 4
+        e.mouseDown(v, v.x(1.2), v.y(60), KEYMOD_CMD);
+        assert(e.mouseUp(v, v.x(3.25), v.y(60), KEYMOD_CMD)); // 2.05 s: 4.1 qn, rounded to 4
         assert(e.notes.size() == 4 && near(e.notes[0].start, 1) && near(e.notes[1].start, 2));
         assert(near(e.notes[2].start, 3) && near(e.notes[2].end, 3.5)); // qn 2..3 -> 6..7
         assert(near(e.notes[3].start, 4) && near(e.notes[3].end, 5));   // qn 4..5 -> 8..9

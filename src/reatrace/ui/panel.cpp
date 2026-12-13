@@ -56,12 +56,12 @@ struct Widget {
     bool *flag = nullptr;    // toggles
     double lo = 0, hi = 0;   // slider range, in `value`'s units
     bool logScale = false;
-    bool analysis = false;                // changing it recomputes the analysis
-    double display = 0;                   // shown value = value * display
-    const char *fmt = nullptr;            // printf format of the shown value
-    int button = 0;                       // B_*
-    int *choice = nullptr;                // choices: a row of buttons, one per option
-    std::span<const char *const> options; // choice and button row labels
+    bool analysis = false;                     // changing it recomputes the analysis
+    double display = 0;                        // shown value = value * display
+    const char *fmt = nullptr;                 // printf format of the shown value
+    int button = 0;                            // B_*
+    int *choice = nullptr;                     // choices: a row of buttons, one per option
+    std::span<const char *const> options = {}; // choice and button row labels
     int optionCount = 0;
 };
 

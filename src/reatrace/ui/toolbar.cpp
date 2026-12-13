@@ -271,7 +271,7 @@ void toolbarClick(int x, int y, int mods, const Layout &L) {
     }
     switch (it->kind) {
     case VOICE:
-        if (mods & MOD_SHIFT) {
+        if (mods & KEYMOD_SHIFT) {
             if (it->arg != g_session.voice) {
                 g_ui.hiddenVoices ^= 1u << it->arg;
                 setAllVoices(g_session.allVoices); // a hidden voice isn't edited

@@ -65,7 +65,7 @@ Contour trackPitch(const Spectrogram &s, double lowPitch, double highPitch) {
             }
         }
         // c = sqrt(mag), so 40 log10 = dB of mag
-        level[idx(f)] = static_cast<double>(40 * log10(std::max(peak, 1e-6f)));
+        level[idx(f)] = static_cast<double>(40 * std::log10(std::max(peak, 1e-6f)));
         if (peak <= 0) {
             continue;
         }

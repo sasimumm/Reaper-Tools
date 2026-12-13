@@ -16,7 +16,8 @@ saved with the project, can be undone, and can also be edited in REAPER's MIDI e
   voice 2".."4" tracks below it, created with their first note, each with ReaSynth. The tracks
   can be renamed; they're found by position (directly below the audio track) and a tag, not name.
 - Suggestions come from a note estimator (harmonic-template NMF on the spectrogram, confirmed by
-  basic-pitch), assigned to voices; accept them one by one or all in view.
+  basic-pitch), assigned to voices; accept them one by one or all in view. basic-pitch runs through
+  Apple's CoreML, so on Windows and Linux the estimator works without it and misses a few more notes.
 - Reference: after playing a rough take in on a MIDI keyboard, press **G** (guide) on its row in
   the tracks panel (M), or select its track (or a folder of tracks) in REAPER and click
   **Reference** in the toolbar. Its notes then show as suggestions, the same as the estimator's,
@@ -38,6 +39,8 @@ saved with the project, can be undone, and can also be edited in REAPER's MIDI e
 - With ReaChords installed, the chord items' chords show in a lane under it.
 
 ## Keys and mouse
+
+cmd is Ctrl on Windows and Linux.
 
 | Input | Action |
 |---|---|

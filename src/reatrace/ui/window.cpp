@@ -2,6 +2,10 @@
 // keyboard shortcuts, view navigation, and the timer that follows changes in REAPER.
 #include "ui/window.h"
 
+#ifdef _WIN32
+#include <windowsx.h> // GET_X_LPARAM; SWELL has it built in
+#endif
+
 #include "index.h"
 #include "state.h"
 
@@ -14,6 +18,7 @@
 #include "settings.h"
 #include "shared/guard.h"
 #include "shared/menu.h"
+#include "shared/platform.h"
 #include "ui/paint.h"
 #include "ui/panel.h"
 #include "ui/toolbar.h"
@@ -255,9 +260,9 @@ void setAllVoices(bool on) {
 
 int mods() {
     // the high bit: held now
-    return ((GetAsyncKeyState(VK_SHIFT) & 0x8000) ? MOD_SHIFT : 0) |
-           ((GetAsyncKeyState(VK_CONTROL) & 0x8000) ? MOD_CMD : 0) |
-           ((GetAsyncKeyState(VK_MENU) & 0x8000) ? MOD_ALT : 0);
+    return ((GetAsyncKeyState(VK_SHIFT) & 0x8000) ? KEYMOD_SHIFT : 0) |
+           ((GetAsyncKeyState(VK_CONTROL) & 0x8000) ? KEYMOD_CMD : 0) |
+           ((GetAsyncKeyState(VK_MENU) & 0x8000) ? KEYMOD_ALT : 0);
 }
 
 // Changes the transform's resolution (Hz) within the slider's range.
@@ -290,10 +295,11 @@ static void snapMenu(int x, int y) {
     }
     addMenuSeparator(menu);
     insertMenuCommand(menu, -1, "Triplets", TRIPLETS);
-    CheckMenuItem(menu, MODE + g_settings.snapMode, MF_BYCOMMAND | MF_CHECKED);
-    CheckMenuItem(menu, DIV + g_settings.gridDiv, MF_BYCOMMAND | MF_CHECKED);
-    CheckMenuItem(menu, TRIPLETS,
-                  MF_BYCOMMAND | (g_settings.gridTriplets ? MF_CHECKED : MF_UNCHECKED));
+    checkMenuCommand(menu, MODE + g_settings.snapMode);
+    checkMenuCommand(menu, DIV + g_settings.gridDiv);
+    if (g_settings.gridTriplets) {
+        checkMenuCommand(menu, TRIPLETS);
+    }
 
     POINT p = {x, y};
     ClientToScreen(g_ui.hwnd, &p);
@@ -325,7 +331,7 @@ static int keyCode(int key, int flags) { return (flags & FVIRTKEY) ? key : key |
 // A shortcut (keyCode() form); true if handled.
 static bool onKey(int key) {
     const int m = mods();
-    if ((key == VK_DELETE || key == VK_BACK) && m == MOD_SHIFT) {
+    if ((key == VK_DELETE || key == VK_BACK) && m == KEYMOD_SHIFT) {
         if (g_session.ed.clearLyrics()) {
             commitNotes();
         }
@@ -333,7 +339,7 @@ static bool onKey(int key) {
         if (g_session.ed.deleteSelected()) {
             commitNotes();
         }
-    } else if (key == ('?' | CHARKEY) || (key == ('/' | CHARKEY) && (m & MOD_SHIFT))) {
+    } else if (key == ('?' | CHARKEY) || (key == ('/' | CHARKEY) && (m & KEYMOD_SHIFT))) {
         g_ui.help = !g_ui.help;
     } else if (key == VK_ESCAPE && g_ui.help) {
         g_ui.help = false;
@@ -345,7 +351,7 @@ static bool onKey(int key) {
         } else if (g_session.ed.selectAll(false)) {
             commitNotes();
         }
-    } else if (key == 'A' && (m & MOD_CMD)) {
+    } else if (key == 'A' && (m & KEYMOD_CMD)) {
         if (g_session.ed.selectAll(true)) {
             commitNotes();
         }
@@ -372,12 +378,12 @@ static bool onKey(int key) {
         g_settings.chordTones = !g_settings.chordTones;
     } else if (key >= '1' && key < '1' + WINDOW_VOICES && !m) {
         selectVoice(key - '1');
-    } else if (key >= '1' && key < '1' + WINDOW_VOICES && m == MOD_CMD) {
+    } else if (key >= '1' && key < '1' + WINDOW_VOICES && m == KEYMOD_CMD) {
         moveSelectedToVoice(key - '1');
-    } else if ((key == VK_LEFT || key == VK_RIGHT) && !(m & ~MOD_SHIFT)) {
+    } else if ((key == VK_LEFT || key == VK_RIGHT) && !(m & ~KEYMOD_SHIFT)) {
         nudgeSelected(key == VK_LEFT ? -1 : 1, 0);
-    } else if ((key == VK_UP || key == VK_DOWN) && !(m & ~MOD_SHIFT)) {
-        nudgeSelected(0, (key == VK_UP ? 1 : -1) * (m & MOD_SHIFT ? 12 : 1));
+    } else if ((key == VK_UP || key == VK_DOWN) && !(m & ~KEYMOD_SHIFT)) {
+        nudgeSelected(0, (key == VK_UP ? 1 : -1) * (m & KEYMOD_SHIFT ? 12 : 1));
     } else if (key == 'Q' && !m) {
         quantiseSelected();
     } else if (key == 'D' && !m) {
@@ -388,9 +394,9 @@ static bool onKey(int key) {
         toggleIsolate(false);
     } else if (key == 'U' && !m) {
         toggleIsolate(true);
-    } else if (key == 'I' && m == MOD_SHIFT) {
+    } else if (key == 'I' && m == KEYMOD_SHIFT) {
         beginIntervals();
-    } else if (key == 'I' && m == MOD_ALT) {
+    } else if (key == 'I' && m == KEYMOD_ALT) {
         g_settings.isolateAll = !g_settings.isolateAll;
     } else if (key == 'T' && !m) {
         g_settings.followPlay = !g_settings.followPlay;
@@ -398,17 +404,17 @@ static bool onKey(int key) {
         g_settings.suggest = !g_settings.suggest;
     } else if (key == 'A' && !m) {
         acceptVisibleSuggestions();
-    } else if (key == 'V' && (m & MOD_CMD)) {
+    } else if (key == 'V' && (m & KEYMOD_CMD)) {
         paste();
-    } else if (key == 'C' && (m & MOD_CMD)) {
+    } else if (key == 'C' && (m & KEYMOD_CMD)) {
         copyNotes(false);
-    } else if (key == 'X' && (m & MOD_CMD)) {
+    } else if (key == 'X' && (m & KEYMOD_CMD)) {
         copyNotes(true);
-    } else if (key == 'D' && (m & MOD_CMD)) {
+    } else if (key == 'D' && (m & KEYMOD_CMD)) {
         if (g_session.ed.duplicateSelected()) {
             commitNotes();
         }
-    } else if (key == 'K' && !(m & ~MOD_ALT)) { // alt: unsnapped, read in splitNotes()
+    } else if (key == 'K' && !(m & ~KEYMOD_ALT)) { // alt: unsnapped, read in splitNotes()
         splitNotes();
     } else if (key == 'R' && !m) {
         loopPlay();
@@ -571,12 +577,14 @@ int Window_TranslateAccel(MSG *msg) {
 
 static INT_PTR handleMessage(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
     switch (msg) {
+#ifndef _WIN32                          // on Windows that would take the title bar and borders away
     case WM_NCHITTEST: return HTCLIENT; // otherwise SWELL turns clicks into WM_NCLBUTTONDOWN etc.
+#endif
     case WM_SETCURSOR: {
         // REAPER's item edge cursors over a note's resize edge and while resizing, showing which
         // edge; a plain left-right arrow if REAPER's bundle doesn't have them
-        static const HCURSOR s_left = SWELL_LoadCursorFromFile("size-left");
-        static const HCURSOR s_right = SWELL_LoadCursorFromFile("size-right");
+        static const HCURSOR s_left = loadReaperCursor("size-left");
+        static const HCURSOR s_right = loadReaperCursor("size-right");
         POINT pt;
         GetCursorPos(&pt);
         ScreenToClient(hwnd, &pt);
@@ -631,11 +639,11 @@ static INT_PTR handleMessage(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) 
         if (panelShown() && panelArea().in(x, y)) {
             g_drag = DRAG_PANEL;
             panelMouse(x, y, true);
-        } else if (rulerArea().in(x, y) && (mods() & MOD_SHIFT)) {
+        } else if (rulerArea().in(x, y) && (mods() & KEYMOD_SHIFT)) {
             // shift+drag in the ruler: time selection, snapped like notes
             g_drag = DRAG_RULER_SELECT;
             g_selectAnchor =
-                (mods() & MOD_ALT) ? g_ui.view.t(x) : g_session.ed.snap(g_ui.view.t(x));
+                (mods() & KEYMOD_ALT) ? g_ui.view.t(x) : g_session.ed.snap(g_ui.view.t(x));
             setSelection(g_selectAnchor, g_selectAnchor);
         } else if (rulerArea().in(x, y)) {
             g_drag = DRAG_RULER;
@@ -650,7 +658,7 @@ static INT_PTR handleMessage(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) 
             // a plain click on a suggested note, not on a note, makes it a note; a drag draws
             const bool plainMiss =
                 g_session.ed.hitTest(g_ui.view, x, y, NULL) == NoteEditor::NONE &&
-                !(mods() & (MOD_SHIFT | MOD_CMD));
+                !(mods() & (KEYMOD_SHIFT | KEYMOD_CMD));
             g_pressedSuggestion = plainMiss && suggestionAt(x, y) >= 0;
 
             g_drag = DRAG_NOTES;
@@ -678,7 +686,7 @@ static INT_PTR handleMessage(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) 
             SetEditCurPos(g_ui.view.t(x), false, true);
         } else if (g_drag == DRAG_RULER_SELECT) {
             const double t =
-                (mods() & MOD_ALT) ? g_ui.view.t(x) : g_session.ed.snap(g_ui.view.t(x));
+                (mods() & KEYMOD_ALT) ? g_ui.view.t(x) : g_session.ed.snap(g_ui.view.t(x));
             setSelection(std::min(t, g_selectAnchor), std::max(t, g_selectAnchor));
         } else if (g_drag == DRAG_PANEL) {
             panelMouse(x, y, false);
@@ -752,11 +760,11 @@ static INT_PTR handleMessage(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) 
             }
             return 0;
         }
-        if (msg == WM_MOUSEHWHEEL || ((m & MOD_SHIFT) && !(m & (MOD_CMD | MOD_ALT)))) {
+        if (msg == WM_MOUSEHWHEEL || ((m & KEYMOD_SHIFT) && !(m & (KEYMOD_CMD | KEYMOD_ALT)))) {
             g_ui.view.t0 -= steps * 40 / g_ui.view.pps; // 40 points per notch
-        } else if (m & MOD_CMD) {
+        } else if (m & KEYMOD_CMD) {
             zoomTime(pow(WHEEL_ZOOM, steps), pt.x);
-        } else if (m & MOD_ALT) {
+        } else if (m & KEYMOD_ALT) {
             zoomPitch(pow(WHEEL_ZOOM, steps), pt.y);
         } else {
             scrollPitch(steps * 2);
@@ -777,7 +785,7 @@ static INT_PTR handleMessage(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) 
             } else if (gi->ullArguments < 1024) {
                 f = 1 / PINCH_STEP;
             }
-            if (mods() & MOD_ALT) {
+            if (mods() & KEYMOD_ALT) {
                 zoomPitch(f, pt.y);
             } else {
                 zoomTime(f, pt.x);
@@ -822,22 +830,17 @@ static INT_PTR WINAPI dlgProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
 
 // --- lifecycle ---------------------------------------------------------------------
 
-// SWELL's CreateDialog "resource" for a resizable top-level window without a dialog resource.
-static const INT_PTR SWELL_RESIZABLE_WINDOW = 0x400001;
-
-// Floating: a resizable top-level window. Docked: a child window handed to REAPER's docker
-// (SWELL makes a child view when there is no dialog resource and no SWELL_RESIZABLE_WINDOW).
+// Floating: a resizable top-level window. Docked: a child window handed to REAPER's docker.
 static void createWindow() {
     if (g_docked) {
-        g_ui.hwnd = CreateDialog(NULL, NULL, GetMainHwnd(), dlgProc);
+        g_ui.hwnd = createPluginWindow(GetMainHwnd(), true, dlgProc);
         if (!g_ui.hwnd) {
             return;
         }
         DockWindowAddEx(g_ui.hwnd, "ReaTrace", "reatrace_editor", true);
         DockWindowActivate(g_ui.hwnd);
     } else {
-        g_ui.hwnd = CreateDialog(NULL, reinterpret_cast<const char *>(SWELL_RESIZABLE_WINDOW),
-                                 GetMainHwnd(), dlgProc);
+        g_ui.hwnd = createPluginWindow(GetMainHwnd(), false, dlgProc);
         if (!g_ui.hwnd) {
             return;
         }

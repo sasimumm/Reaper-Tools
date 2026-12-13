@@ -36,7 +36,7 @@ struct ViewMap {
     int pitchAt(double y) const { return static_cast<int>(floor(p(y) + 0.5)); }
 };
 
-enum { MOD_SHIFT = 1, MOD_CMD = 2, MOD_ALT = 4 };
+enum { KEYMOD_SHIFT = 1, KEYMOD_CMD = 2, KEYMOD_ALT = 4 };
 
 // Splits pasted lyrics into one syllable per note: words split on whitespace, and after each
 // hyphen, which stays with its syllable ("hel-lo world" -> "hel-", "lo", "world").

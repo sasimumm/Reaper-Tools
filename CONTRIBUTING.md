@@ -6,6 +6,15 @@
     make deploy   # builds every extension and copies it to UserPlugins
     make test     # the self-checks
 
+It needs CMake and clang (the warning flags are clang's). On macOS that's Xcode, which also
+compiles the basic-pitch model. On Linux, clang 16 or newer: `CC=clang CXX=clang++ make deploy`.
+Windows builds are cross-compiled with [llvm-mingw](https://github.com/mstorsjo/llvm-mingw):
+
+    cmake -S . -B build-windows -DCMAKE_BUILD_TYPE=Release -DCMAKE_SYSTEM_NAME=Windows \
+      -DCMAKE_C_COMPILER=x86_64-w64-mingw32-clang -DCMAKE_CXX_COMPILER=x86_64-w64-mingw32-clang++ \
+      -DCMAKE_RC_COMPILER=x86_64-w64-mingw32-windres
+    cmake --build build-windows --parallel
+
 Restart REAPER after deploying. `make help` lists the rest; they wrap the CMake invocations
 (in `build/`):
 
@@ -18,6 +27,15 @@ Our sources build with strict warnings as errors (`-DREATRACE_WERROR=OFF` to rel
 `-Wcomma`; the list is in `CMakeLists.txt`, and vendor code is left out. `make lint` fails on any
 clang-tidy finding. libc++'s hardening mode bounds-checks `std::vector`/`std::span`/`std::string`
 indexing, also in the extensions.
+
+## Platforms
+
+The UI code is written against the Win32 API, which REAPER's SWELL provides on macOS and Linux.
+`src/shared/platform.h` covers what SWELL does its own way (windows without a dialog resource, edit
+fields, the paint backbuffer, cursors, font names). basic-pitch runs through CoreML, so on Windows
+and Linux `dsp/basicpitch_stub.cpp` stands in and the estimator runs without it.
+`dsp/accelerate.h` has portable stand-ins for the Accelerate calls the estimator makes; they are
+several times slower than Accelerate on Apple silicon (`accelerate_test` checks them against it).
 
 ## Layout
 

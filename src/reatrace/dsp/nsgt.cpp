@@ -242,7 +242,8 @@ static float displayMag(const Spectrogram &s, const RenderParams &rp, int f, int
 
 // Display value in [0,1] of a (display) magnitude, before the peaks-only dimming.
 static double levelValue(float m, const RenderParams &rp) {
-    const double db = std::max(20.0 * static_cast<double>(log10(std::max(m, 1e-10f))), rp.dbFloor);
+    const double db =
+        std::max(20.0 * static_cast<double>(std::log10(std::max(m, 1e-10f))), rp.dbFloor);
     double v = ((db - rp.dbFloor) / -rp.dbFloor + rp.brightness) * rp.contrast;
     return std::max(0.0, std::min(1.0, v));
 }

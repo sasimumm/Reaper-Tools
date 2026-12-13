@@ -7,6 +7,7 @@
 #include "notes/lyrics.h"
 #include "notes/takesync.h"
 #include "playback/preview.h"
+#include "shared/platform.h"
 #include <array>
 #include <filesystem>
 #include <fstream>
@@ -461,10 +462,7 @@ void beginIntervals() {
         endLyric(true, 0);
     }
     if (!g_ui.intervals) {
-        // SWELL creates controls in the window set as current parent
-        SWELL_MakeSetCurParms(1, 1, 0, 0, g_ui.hwnd, false, false);
-        g_ui.intervals = SWELL_MakeEditField(1002, 0, 0, 120, 20, 0);
-        SWELL_MakeSetCurParms(1, 1, 0, 0, NULL, false, false);
+        g_ui.intervals = createEditField(g_ui.hwnd, 1002, 120, 20);
     }
     if (!g_ui.intervals) {
         return;
@@ -546,7 +544,7 @@ void splitNotes() {
     if (n.in(g_ui.mouseX, g_ui.mouseY)) {
         g_session.ed.hitTest(g_ui.view, g_ui.mouseX, g_ui.mouseY, &hit);
         const double mouseT = g_ui.view.t(g_ui.mouseX);
-        t = (mods() & MOD_ALT) ? mouseT : g_session.ed.snap(mouseT);
+        t = (mods() & KEYMOD_ALT) ? mouseT : g_session.ed.snap(mouseT);
     } else {
         t = GetCursorPosition();
     }

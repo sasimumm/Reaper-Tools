@@ -2,9 +2,13 @@
 #include "playback/preview.h"
 
 #include "index.h"
-#include <fcntl.h>
+#include <cstdio>
+#include <span>
 #include <string>
+#ifndef _WIN32
+#include <fcntl.h>
 #include <unistd.h>
+#endif
 
 // --- note preview ----------------------------------------------------------------------
 
@@ -49,6 +53,27 @@ void stopPreviews(bool onlyFinished) {
     }
 }
 
+// Writes bytes to path, replacing it; on macOS and Linux never through a symlink.
+static bool writeFile(const std::string &path, std::span<const unsigned char> bytes) {
+#ifdef _WIN32
+    FILE *f = fopen(path.c_str(), "wb");
+    if (!f) {
+        return false;
+    }
+#pragma clang unsafe_buffer_usage begin
+    const bool ok = fwrite(bytes.data(), 1, bytes.size(), f) == bytes.size();
+#pragma clang unsafe_buffer_usage end
+    return fclose(f) == 0 && ok;
+#else
+    const int fd = open(path.c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW, 0600);
+    if (fd < 0) {
+        return false;
+    }
+    const bool ok = write(fd, bytes.data(), bytes.size()) == static_cast<ssize_t>(bytes.size());
+    return close(fd) == 0 && ok;
+#endif
+}
+
 // Plays a note of this pitch through the notes track, if auditioning is on and a slot is free.
 void previewPitch(int pitch) {
     if (!g_settings.audition || pitch < 0 || pitch > 127 || !g_session.midi ||
@@ -75,10 +100,6 @@ void previewPitch(int pitch) {
     const std::string path = (std::string(GetResourcePath()) + "/Data/reatrace-preview-" +
                               std::to_string(pitch) + ".mid")
                                  .substr(0, 2047);
-    const int fd = open(path.c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW, 0600);
-    if (fd < 0) {
-        return;
-    }
 
     // format 0, 96 ticks per quarter: note on; note off after 77 ticks (~0.4 s at 120 bpm); end
     // of track 106 ticks later, so the note-off isn't on the source's last tick (where it was not
@@ -91,14 +112,16 @@ void previewPitch(int pitch) {
                                  77, 0x80, static_cast<unsigned char>(pitch), 0,
                                  106, 0xff, 0x2f, 0};
     // clang-format on
-    const bool ok = write(fd, smf, sizeof(smf)) == static_cast<ssize_t>(sizeof(smf));
-    close(fd);
-    if (!ok) {
+    if (!writeFile(path, smf)) {
         return;
     }
 
     if (!slot->init) {
+#ifdef _WIN32
+        InitializeCriticalSection(&slot->reg.cs);
+#else
         pthread_mutex_init(&slot->reg.mutex, NULL);
+#endif
         slot->init = true;
     }
     slot->reg.src = PCM_Source_CreateFromFile(path.c_str());

@@ -27,6 +27,15 @@ inline void insertMenuCommand(HMENU menu, int pos, const char *label, int comman
     InsertMenuItem(menu, pos < 0 ? GetMenuItemCount(menu) : pos, TRUE, &mi);
 }
 
+// Ticks the item running command.
+inline void checkMenuCommand(HMENU menu, int command) {
+#ifdef _WIN32
+    CheckMenuItem(menu, static_cast<UINT>(command), MF_BYCOMMAND | MF_CHECKED);
+#else
+    CheckMenuItem(menu, command, MF_BYCOMMAND | MF_CHECKED);
+#endif
+}
+
 // Appends a separator line.
 inline void addMenuSeparator(HMENU menu) {
     MENUITEMINFO mi = {};
@@ -56,7 +65,7 @@ inline void insertMenuCommandAfter(HMENU menu, int after, const char *label, int
     const int n = GetMenuItemCount(menu);
     int pos = -1;
     for (int i = 0; i < n; i++) {
-        if (GetMenuItemID(menu, i) == after) {
+        if (static_cast<int>(GetMenuItemID(menu, i)) == after) { // UINT on Windows
             pos = i + 1;
             break;
         }

@@ -32,8 +32,8 @@ int main() {
         const int a4 = static_cast<int>(lround(s.binOfPitch(69)));
         double lo = 1e9, hi = 0; // the A4 bin's range, 20 frames in from either end
         for (int f = 20; f < s.frames - 20; f++) {
-            lo = fmin(lo, s.at(f, a4));
-            hi = fmax(hi, s.at(f, a4));
+            lo = fmin(lo, static_cast<double>(s.at(f, a4)));
+            hi = fmax(hi, static_cast<double>(s.at(f, a4)));
             for (int b = 0; b < s.bins; b++) {
                 assert(static_cast<double>(s.at(f, b)) <= static_cast<double>(s.at(f, a4)) + 1e-6);
             }

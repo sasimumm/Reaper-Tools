@@ -54,11 +54,11 @@ void NoteEditor::mouseDown(const ViewMap &v, double x, double y, int mods) {
     int i = -1;
     Hit h = hitTest(v, x, y, &i);
     if (h == NONE) {
-        mode = (mods & MOD_SHIFT) ? MARQUEE : PENDING_DRAW;
-        cmdMarquee = (mods & MOD_CMD) != 0;
+        mode = (mods & KEYMOD_SHIFT) ? MARQUEE : PENDING_DRAW;
+        cmdMarquee = (mods & KEYMOD_CMD) != 0;
         return;
     }
-    if (mods & MOD_CMD) {
+    if (mods & KEYMOD_CMD) {
         cmdPress = true;
         anchor = i;
         dragHit = BODY; // a clone drag moves, even from an edge
@@ -85,7 +85,7 @@ void NoteEditor::mouseMove(const ViewMap &v, double x, double y, int mods) {
     curY = y;
     moves++;
     const bool past = fabs(x - downX) >= DRAG_THRESHOLD || fabs(y - downY) >= DRAG_THRESHOLD;
-    auto sn = [&](double t) { return (mods & MOD_ALT) ? t : snap(t); };
+    auto sn = [&](double t) { return (mods & KEYMOD_ALT) ? t : snap(t); };
 
     // past the drag threshold, a pending gesture starts
     if (mode == PENDING_DRAW && past) {
@@ -131,7 +131,7 @@ void NoteEditor::mouseMove(const ViewMap &v, double x, double y, int mods) {
         n.end = std::max(std::max(a, b), n.start + minLen);
     } else if (mode == MOVE) {
         const double ax = fabs(x - downX), ay = fabs(y - downY);
-        if (!(mods & MOD_SHIFT)) {
+        if (!(mods & KEYMOD_SHIFT)) {
             axis = AXIS_FREE;
         } else if (axis == AXIS_FREE && (ax > AXIS_LOCK_THRESHOLD || ay > AXIS_LOCK_THRESHOLD)) {
             axis = ax >= ay ? AXIS_TIME : AXIS_PITCH;
@@ -143,7 +143,7 @@ void NoteEditor::mouseMove(const ViewMap &v, double x, double y, int mods) {
         double dt = 0, dq = 0;
         if (axis != AXIS_PITCH && clone) {
             dq = toQN(a.start + dtRaw) - toQN(a.start);
-            dq = (mods & MOD_ALT) ? dq : cloneStep(dq);
+            dq = (mods & KEYMOD_ALT) ? dq : cloneStep(dq);
         } else if (axis != AXIS_PITCH) {
             dt = sn(a.start + dtRaw) - a.start;
         }
@@ -209,8 +209,8 @@ bool NoteEditor::mouseUp(const ViewMap &v, double x, double y, int mods) {
             changed |= n.sel;
             n.sel = false;
         }
-        if (lastLen > 0 && (clickPlaces || (mods & MOD_ALT))) {
-            const double t = (mods & MOD_ALT) ? v.t(downX) : snap(v.t(downX));
+        if (lastLen > 0 && (clickPlaces || (mods & KEYMOD_ALT))) {
+            const double t = (mods & KEYMOD_ALT) ? v.t(downX) : snap(v.t(downX));
             notes.push_back({t, t + lastLen, clampPitch(v.pitchAt(downY)), true, -1});
             changed = true;
         }

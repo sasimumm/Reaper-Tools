@@ -4,6 +4,7 @@
 
 #include "index.h"
 #include "notes/takesync.h"
+#include "shared/platform.h"
 
 #include <tuple>
 
@@ -105,10 +106,7 @@ void beginLyric(int i) {
     g_editSnapshot = g_session.snapshot;
 
     if (!g_ui.edit) {
-        // SWELL creates controls in the window set as current parent
-        SWELL_MakeSetCurParms(1, 1, 0, 0, g_ui.hwnd, false, false);
-        g_ui.edit = SWELL_MakeEditField(1001, 0, 0, EDIT_MIN_WIDTH, EDIT_HEIGHT, 0);
-        SWELL_MakeSetCurParms(1, 1, 0, 0, NULL, false, false);
+        g_ui.edit = createEditField(g_ui.hwnd, 1001, EDIT_MIN_WIDTH, EDIT_HEIGHT);
     }
     if (!g_ui.edit) {
         return;

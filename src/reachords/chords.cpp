@@ -17,6 +17,7 @@
 #include "reaper_plugin_functions.h"
 #include "shared/guard.h"
 #include "shared/menu.h"
+#include "shared/platform.h"
 #undef min
 #undef max
 
@@ -54,7 +55,7 @@ static std::pair<double, size_t> parseNumber(const std::string &s) {
 }
 
 // One chord change: the chord sounds from qn until the next chord (or the item's end).
-struct Chord {
+struct ChordChange {
     double qn; // quarter notes from the source start
     std::string name;
 };
@@ -69,9 +70,9 @@ struct Placement {
 // pass it mouse input (the "inline editor"). REAPER owns instances once they are set on a take.
 class ChordSource : public PCM_source {
   public:
-    std::vector<Chord> chords; // sorted by qn
-    double length = 3600;      // seconds; the longest a chord item can be
-    MediaItem *m_item = NULL;  // the item playing this source, if known; see item()
+    std::vector<ChordChange> chords; // sorted by qn
+    double length = 3600;            // seconds; the longest a chord item can be
+    MediaItem *m_item = NULL;        // the item playing this source, if known; see item()
 
     // PCM_source interface. Every entry point REAPER calls into runs under guarded().
 
@@ -120,7 +121,7 @@ class ChordSource : public PCM_source {
     // chord.
     void saveState(ProjectStateContext *ctx) {
         ctx->AddLine("LENGTH %.9f", length);
-        for (const Chord &c : chords) {
+        for (const ChordChange &c : chords) {
             ctx->AddLine("BEAT %.9f %s", c.qn, c.name.c_str());
         }
     }
@@ -154,7 +155,7 @@ class ChordSource : public PCM_source {
         }
 
         std::sort(chords.begin(), chords.end(),
-                  [](const Chord &a, const Chord &b) { return a.qn < b.qn; });
+                  [](const ChordChange &a, const ChordChange &b) { return a.qn < b.qn; });
         return 0;
     }
 
@@ -244,7 +245,7 @@ class ChordSource : public PCM_source {
             chords[static_cast<size_t>(i)].name = name;
         } else if (i < 0 && !name.empty()) {
             chords.insert(std::upper_bound(chords.begin(), chords.end(), qn,
-                                           [](double v, const Chord &c) { return v < c.qn; }),
+                                           [](double v, const ChordChange &c) { return v < c.qn; }),
                           {qn, name});
         } else {
             return false;
@@ -351,7 +352,7 @@ class ChordSource : public PCM_source {
         }
     }
 
-    // Bold Helvetica in the given pixel size, created on first use.
+    // Bold UI_FONT_NAME in the given pixel size, created on first use.
     static LICE_IFont *font(int size) {
         static std::map<int, LICE_IFont *> fonts;
         LICE_IFont *&f = fonts[size];
@@ -360,7 +361,7 @@ class ChordSource : public PCM_source {
             LICE__SetFromHFont(f,
                                CreateFont(size, 0, 0, 0, FW_BOLD, FALSE, FALSE, FALSE,
                                           DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
-                                          DEFAULT_QUALITY, DEFAULT_PITCH, "Helvetica"),
+                                          DEFAULT_QUALITY, DEFAULT_PITCH, UI_FONT_NAME),
                                0);
             LICE__SetTextColor(f, C_CHORD_TEXT);
         }
@@ -459,7 +460,7 @@ static void beginEdit(MediaItem *item, double qn) {
     const int i = src->chordAt(qn);
 
     double next = p.end;
-    for (const Chord &c : src->chords) {
+    for (const ChordChange &c : src->chords) {
         if (c.qn > qn + 1e-6) {
             next = std::min(next, src->timeOf(p, c.qn));
             break;
@@ -478,9 +479,7 @@ static void beginEdit(MediaItem *item, double qn) {
 
     // SWELL creates controls in the parent set here; it is reset afterwards
     if (!g_ce.hwnd) {
-        SWELL_MakeSetCurParms(1, 1, 0, 0, arrangeHwnd(), false, false);
-        g_ce.hwnd = SWELL_MakeEditField(1001, 0, 0, 90, 20, 0);
-        SWELL_MakeSetCurParms(1, 1, 0, 0, NULL, false, false);
+        g_ce.hwnd = createEditField(arrangeHwnd(), 1001, 90, 20);
     }
     if (!g_ce.hwnd) {
         return;
