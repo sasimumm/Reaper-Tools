@@ -18,6 +18,8 @@
 #include "shared/guard.h"
 #include "shared/menu.h"
 #include "shared/platform.h"
+#include "shared/undo.h"
+#include <memory>
 #undef min
 #undef max
 
@@ -676,34 +678,47 @@ static void insertItem() {
     double a = 0, b = 0;
     GetSet_LoopTimeRange2(NULL, false, false, &a, &b, false);
     const double qa = TimeMap2_timeToQN(NULL, b > a ? a : GetCursorPosition());
-    double ms = 0, me = 0; // the measure at qa, in QN
-    TimeMap_QNToMeasures(NULL, qa, &ms, &me);
-    const double bar = me - ms;
-    if (b <= a) {
-        b = TimeMap2_QNToTime(NULL, qa + 4 * bar);
+    const std::array<const char *, 4> demo = {"C", "G", "Am", "F"};
+    auto src = std::make_unique<ChordSource>();
+    const bool selected = b > a;
+    const double qb = TimeMap2_timeToQN(NULL, b);
+    double qn = qa, measure = qa;
+    for (const char *name : demo) {
+        if (selected && qn >= qb - 1e-6) {
+            break;
+        }
+        src->chords.push_back({qn - qa, name});
+        double start = 0, end = 0;
+        TimeMap_QNToMeasures(NULL, measure + 1e-9, &start, &end);
+        qn += end - start;
+        measure = end;
+    }
+    if (!selected) {
+        b = TimeMap2_QNToTime(NULL, qn);
         a = TimeMap2_QNToTime(NULL, qa);
     }
 
-    Undo_BeginBlock2(NULL);
+    UndoBlock undo("ReaChords: insert chord item");
     MediaItem *it = AddMediaItemToTrack(tr);
+    if (!it) {
+        ReportFailure("insert chord item", "could not create item");
+        return;
+    }
     SetMediaItemInfo_Value(it, "D_POSITION", a);
     SetMediaItemInfo_Value(it, "D_LENGTH", b - a);
     SetMediaItemInfo_Value(it, "B_LOOPSRC", 0);
     SetMediaItemInfo_Value(it, "C_BEATATTACHMODE", 1); // timebase beats (position, length, rate)
 
     MediaItem_Take *tk = AddTakeToMediaItem(it);
-    auto *src = new ChordSource;
-    const std::array<const char *, 4> demo = {"C", "G", "Am", "F"};
-    const double qb = TimeMap2_timeToQN(NULL, b);
-    for (int i = 0; i < 4 && qa + i * bar < qb - 1e-6; i++) { // only bars that start inside
-        src->chords.push_back({i * bar, demo[static_cast<size_t>(i)]});
+    if (!tk || !SetMediaItemTake_Source(tk, src.get())) {
+        DeleteTrackMediaItem(tr, it);
+        ReportFailure("insert chord item", "could not create chord take");
+        return;
     }
-    SetMediaItemTake_Source(tk, src); // the take owns src from here
+    (void)src.release(); // owned by the take
 
     char name[] = "Chords";
     GetSetMediaItemTakeInfo_String(tk, "P_NAME", name, true);
-    Undo_EndBlock2(NULL, "ReaChords: insert chord item", -1);
-    UpdateArrange();
 }
 
 // "New Chords Item" in the Insert menu after "New MIDI item", and a ReaChords submenu in the
