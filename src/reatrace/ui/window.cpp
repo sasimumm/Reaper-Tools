@@ -85,7 +85,7 @@ void redraw() {
 static void fitItem() {
     syncViewOrigin();
     const Rect n = noteArea();
-    g_ui.view.pps = std::max(5.0, (n.r - n.l) / std::max(0.1, g_session.audioLen * 1.02));
+    g_ui.view.pps = std::max(1, n.r - n.l) / std::max(0.1, g_session.audioLen * 1.02);
     g_ui.view.t0 = g_session.audioPos - 0.01 * g_session.audioLen;
     g_ui.view.rowH = std::max(MIN_ROW_H, static_cast<double>(n.b - n.t) / (FIT_HIGH - FIT_LOW + 1));
     g_ui.view.pitchTop = FIT_HIGH + 0.5;
@@ -143,7 +143,7 @@ static void centreOn(double t) {
 // Zooms time by `factor`, keeping the time at client x where it is.
 static void zoomTime(double factor, int x) {
     const double t = g_ui.view.t(x);
-    g_ui.view.pps = std::min(MAX_PPS, std::max(2.0, g_ui.view.pps * factor));
+    g_ui.view.pps = std::min(MAX_PPS, std::max(0.1, g_ui.view.pps * factor));
     g_ui.view.t0 = t - (x - g_ui.view.x0) / g_ui.view.pps;
     redraw();
 }
