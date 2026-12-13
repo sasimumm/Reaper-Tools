@@ -831,7 +831,6 @@ void Window_Open(MediaItem *audio, int voice) {
     }
 
     Window_Close();
-    clearCache();
     g_session = Session();
     g_session.audio = audio;
     g_session.voice = g_ui.voicePick = voice;
@@ -864,6 +863,7 @@ void Window_Close() {
     }
     // also without a window: Window_Open starts the analysis before creating it, which can fail
     cancelJob();
+    clearCache();
 }
 
 void Window_Timer() {
@@ -901,23 +901,25 @@ void Window_Timer() {
         g_session.audioOffs = offs;
         g_session.audioRate = rate;
     };
-    static double s_changedAt = -1; // re-analyze once the item has stopped changing for a moment
     if (const std::string id = audioIdentity(take); id != g_session.audioIdentity) {
         // another take or source: what is shown describes a different recording, so drop it now
         g_session.audioIdentity = id;
         setAudioTiming();
         cancelJob();
+        clearCache();
         clearAnalysis();
         updateValues();
-        s_changedAt = -1;
+        g_session.changedAt = -1;
         requestAnalysis(false);
     } else if (pos != g_session.audioPos || len != g_session.audioLen ||
-               offs != g_session.audioOffs || rate != g_session.audioRate) {
+               offs != g_session.audioOffs || rate != g_session.audioRate || audioChanged()) {
+        cancelJob();
+        clearCache();
         setAudioTiming();
-        s_changedAt = time_precise();
+        g_session.changedAt = time_precise();
         redraw();
-    } else if (s_changedAt >= 0 && time_precise() - s_changedAt > REANALYSE_DELAY) {
-        s_changedAt = -1;
+    } else if (g_session.changedAt >= 0 && time_precise() - g_session.changedAt > REANALYSE_DELAY) {
+        g_session.changedAt = -1;
         requestAnalysis(false);
     }
 

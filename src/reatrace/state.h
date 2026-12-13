@@ -45,7 +45,9 @@ struct Session {
     std::array<OtherVoice, WINDOW_VOICES> others;
     // as analysed: item position and length, take start offset (seconds), take playrate
     double audioPos = 0, audioLen = 0, audioOffs = 0, audioRate = 1;
-    std::string audioIdentity; // which recording: see audioIdentity()
+    bool autoOnInstall = false; // calibrate this recording when its first analysis arrives
+    double changedAt = -1;      // delay analysis while trimming
+    std::string audioIdentity;  // which recording: see audioIdentity()
     // * on the toolbar: the editor has every shown voice's notes, not just the active voice's;
     // the active voice is still the one new notes go to
     bool allVoices = false;

@@ -7,6 +7,7 @@
 void updateValues();        // the display settings changed: the spectrogram's values and colours
 void updateColormap();      // the colour curve or map changed: only the 256 colours
 double frameTime(double f); // spectrogram frame -> project time, seconds
+bool audioChanged();        // item samples changed since the last read
 void clearCache();          // drops every cached spectrogram and estimate
 void clearAnalysis();       // before analysing another item
 // Which recording an audio take plays: the take, its source and the source's file. Switching takes

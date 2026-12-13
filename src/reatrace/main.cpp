@@ -18,6 +18,7 @@
 #define REAPERAPI_WANT_CountTracks
 #define REAPERAPI_WANT_GetTrackGUID
 #define REAPERAPI_WANT_CreateNewMIDIItemInProj
+#define REAPERAPI_WANT_AudioAccessorStateChanged
 #define REAPERAPI_WANT_CreateTakeAudioAccessor
 #define REAPERAPI_WANT_DestroyAudioAccessor
 #define REAPERAPI_WANT_format_timestr_pos

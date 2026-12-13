@@ -122,7 +122,15 @@ static struct {
     Estimate est;
 } g_estimate;
 
+// Keep the accessor on the main thread to detect edits such as stretch markers.
+static const auto destroyAccessor = [](AudioAccessor *acc) { DestroyAudioAccessor(acc); };
+static std::unique_ptr<AudioAccessor, decltype(destroyAccessor)> g_accessor(nullptr,
+                                                                            destroyAccessor);
+
+bool audioChanged() { return g_accessor && AudioAccessorStateChanged(g_accessor.get()); }
+
 void clearCache() {
+    g_accessor.reset();
     for (ChannelCache &c : g_cache) {
         c = ChannelCache();
     }
@@ -136,9 +144,12 @@ static bool cached(int ch, const SpecKey &key) {
 
 // The audio, read on the main thread (accessors must be), resampled to the analysis rate: len
 // seconds from the item start at sr Hz. A mono source gives the same samples in left and right.
-static void readAudio(MediaItem_Take *take, double len, double sr, std::vector<float> &left,
+static bool readAudio(MediaItem_Take *take, double len, double sr, std::vector<float> &left,
                       std::vector<float> &right) {
-    AudioAccessor *acc = CreateTakeAudioAccessor(take);
+    g_accessor.reset(CreateTakeAudioAccessor(take));
+    if (!g_accessor) {
+        return false;
+    }
     const int nch =
         std::max(1, std::min(2, GetMediaSourceNumChannels(GetMediaItemTake_Source(take))));
     const long long n = static_cast<long long>(len * sr);
@@ -152,14 +163,17 @@ static void readAudio(MediaItem_Take *take, double len, double sr, std::vector<f
         // the accessor leaves the buffer untouched where there's no audio
         buf.assign(idx(m) * idx(nch), 0);
         // time relative to item start
-        GetAudioAccessorSamples(acc, static_cast<int>(sr), nch, static_cast<double>(pos) / sr, m,
-                                buf.data());
+        if (GetAudioAccessorSamples(g_accessor.get(), static_cast<int>(sr), nch,
+                                    static_cast<double>(pos) / sr, m, buf.data()) < 0) {
+            g_accessor.reset();
+            return false;
+        }
         for (int i = 0; i < m; i++) {
             left[idx(pos + i)] = static_cast<float>(buf[idx(i) * idx(nch)]);
             right[idx(pos + i)] = static_cast<float>(buf[idx(i) * idx(nch) + (idx(nch - 1))]);
         }
     }
-    DestroyAudioAccessor(acc);
+    return true;
 }
 
 // A background analysis of one channel: its display spectrogram and contour, the note estimate, or
@@ -358,7 +372,6 @@ struct Job {
     }
 };
 static std::unique_ptr<Job> g_job;
-static bool g_autoOnInstall; // auto-calibrate the display once the analysis arrives
 
 void cancelJob() {
     if (!g_job) {
@@ -392,9 +405,9 @@ static void install(const ChannelCache &c, const Estimate &e) {
     std::sort(g_analysis.snapTimes.begin(), g_analysis.snapTimes.end());
 
     estimateNoise(*g_analysis.spec, g_settings.rp.noiseFraction);
-    if (g_autoOnInstall) {
+    if (g_session.autoOnInstall) {
         autoCalibrate(*g_analysis.spec, g_settings.rp);
-        g_autoOnInstall = false;
+        g_session.autoOnInstall = false;
     }
     updateValues();
 }
@@ -408,7 +421,6 @@ void requestAnalysis(bool autoCalibrateAfter) {
     if (!take) {
         return;
     }
-    g_autoOnInstall |= autoCalibrateAfter;
     // this request is for the settings as they are now; a result that finishes later from an
     // older request leaves a slider moved since still pending
     g_ui.analysisDirty = false;
@@ -422,6 +434,10 @@ void requestAnalysis(bool autoCalibrateAfter) {
         return;
     }
 
+    g_session.autoOnInstall |= autoCalibrateAfter;
+    if (audioChanged()) {
+        clearCache();
+    }
     const AudioKey audio = {
         g_session.audioIdentity, g_session.audioLen, g_session.audioOffs, g_session.audioRate
     };
@@ -464,7 +480,11 @@ void requestAnalysis(bool autoCalibrateAfter) {
 
     const bool needRaw = std::ranges::any_of(job->need, [](bool b) { return b; });
     if (job->needEstimate || needRaw) {
-        readAudio(take, g_session.audioLen, g_settings.np.sampleRate, job->left, job->right);
+        if (!readAudio(take, g_session.audioLen, g_settings.np.sampleRate, job->left, job->right)) {
+            g_analysis.error = "analysis failed: could not read audio";
+            redraw();
+            return;
+        }
     }
 
     Job *j = job.get();
@@ -525,6 +545,7 @@ int analysisProgress() { return g_job ? g_job->permille.load() : -1; }
 // The version keeps counting: caches keyed on it (the spectrogram layer, the overview) must not
 // mistake the next recording's values for the last one's.
 void clearAnalysis() {
+    g_session.autoOnInstall = false;
     const int version = g_analysis.valVersion;
     g_analysis = AnalysisResult();
     g_analysis.valVersion = version + 1;
