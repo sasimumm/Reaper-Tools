@@ -29,6 +29,16 @@ func TestWriteProject(t *testing.T) {
 	}
 }
 
+func TestFractionalAudioPlacement(t *testing.T) {
+	tl := timeline{origin: barOneTick, bpm: 120, tempos: []logicx.TempoChange{{Position: barOneTick + ticksPerQuarter, BPM: 60}}}
+	a := logicx.AudioPlacement{Position: barOneTick, Fraction: 32768, Loop: ticksPerQuarter}
+	got := audioItem(a, logicx.AudioRegion{Frames: 44100}, &logicx.AudioFile{SampleRate: 44100}, "", tl)
+	halfTick := 0.5 / ticksPerQuarter * 60 / 120
+	if !strings.Contains(got, "POSITION "+fnum(halfTick)+"\n") || !strings.Contains(got, "LENGTH "+fnum(0.5+halfTick)+"\n") {
+		t.Fatalf("fraction lost across tempo change: %s", got)
+	}
+}
+
 func TestSeconds(t *testing.T) {
 	// 120 bpm for two bars, then 60 bpm.
 	tl := timeline{origin: barOneTick, bpm: 120, tempos: []logicx.TempoChange{

@@ -1,7 +1,7 @@
 // Command logicx-to-reaper converts a Logic Pro project into a REAPER project:
 // tracks with their fader, pan, mute and solo, MIDI regions as MIDI items,
 // audio regions as items playing their files, the tempo map, time signatures
-// and markers. Plug-ins, sends, automation and chords are not converted.
+// and markers. Plug-ins, sends and automation are not converted.
 package main
 
 import (
@@ -535,11 +535,15 @@ func regionFiles(p logicx.ProjectData) ([]*logicx.AudioFile, bool) {
 }
 
 func audioItem(a logicx.AudioPlacement, r logicx.AudioRegion, f *logicx.AudioFile, media string, tl timeline) string {
-	begin := tl.seconds(a.Position)
+	// Logic places audio between ticks. Use the tempo at each endpoint.
+	at := func(tick uint32) float64 {
+		return tl.seconds(tick) + float64(a.Fraction)/65536/ticksPerQuarter*60/tl.tempoAt(tick)
+	}
+	begin := at(a.Position)
 	rate := float64(cmp.Or(f.SampleRate, 44100))
 	length, loop := float64(r.Frames)/rate, 0
 	if a.Loop > 0 {
-		length, loop = tl.seconds(a.Position+a.Loop)-begin, 1
+		length, loop = at(a.Position+a.Loop)-begin, 1
 	}
 
 	var b strings.Builder
