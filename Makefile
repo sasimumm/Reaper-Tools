@@ -19,7 +19,7 @@ deploy: $(BUILD)/CMakeCache.txt ## build and copy to REAPER's UserPlugins (resta
 	cmake --build $(BUILD) --parallel --target deploy
 
 test: build ## run the self-checks
-	@set -e; for t in $(TESTS); do echo "== $$t"; ./$(BUILD)/$$t; done
+	@set -e; for t in $(TESTS); do echo "== $$t"; "$(BUILD)/$$t"; done
 
 asan: ## self-checks with address and undefined-behaviour sanitizers
 	$(MAKE) test BUILD=build-asan CMAKE_ARGS=-DREATRACE_SANITIZE=address,undefined
