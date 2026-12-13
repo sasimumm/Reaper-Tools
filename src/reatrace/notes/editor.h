@@ -10,10 +10,10 @@
 
 // A note in the editor.
 struct Note {
-    double start, end; // project time, seconds
-    int pitch;         // MIDI note number
-    bool sel;
-    int idx; // index in the MIDI take, -1 for notes not written yet
+    double start = 0, end = 0; // project time, seconds
+    int pitch = 0;             // MIDI note number
+    bool sel = false;
+    int idx = -1; // index in the MIDI take, -1 for notes not written yet
     std::string lyric = {};
     int lyricIdx = -1; // index of the lyric text event in the take, -1 if none
     bool lyricSel = false, lyricMuted = false; // the lyric event's own flags, kept when rewritten

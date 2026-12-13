@@ -533,8 +533,8 @@ static INT_PTR handleMessage(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) 
     case WM_SETCURSOR: {
         // REAPER's item edge cursors over a note's resize edge and while resizing, showing which
         // edge; a plain left-right arrow if REAPER's bundle doesn't have them
-        static const HCURSOR s_left = loadReaperCursor("size-left");
-        static const HCURSOR s_right = loadReaperCursor("size-right");
+        static const auto s_left = loadReaperCursor("size-left");
+        static const auto s_right = loadReaperCursor("size-right");
         POINT pt;
         GetCursorPos(&pt);
         ScreenToClient(hwnd, &pt);
@@ -544,7 +544,7 @@ static INT_PTR handleMessage(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) 
             h = ed.hitTest(g_ui.view, pt.x, pt.y, NULL);
         }
         if (h == NoteEditor::LEFT || h == NoteEditor::RIGHT) {
-            const HCURSOR c = h == NoteEditor::LEFT ? s_left : s_right;
+            const auto c = h == NoteEditor::LEFT ? s_left : s_right;
             SetCursor(c ? c : LoadCursor(NULL, IDC_SIZEWE));
             return 1;
         }

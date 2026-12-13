@@ -1170,6 +1170,7 @@ static void drawNotes(Canvas &cv, HDC dc, const Rect &n) {
     // mark where a voice's notes of one pitch and channel overlap (MIDI can't tell them apart)
     // with a line
     std::vector<std::pair<int, const Note *>> byStart; // with their voices
+    byStart.reserve(g_session.ed.notes.size());
     for (const Note &nt : g_session.ed.notes) {
         byStart.push_back({noteVoice(nt), &nt});
     }
