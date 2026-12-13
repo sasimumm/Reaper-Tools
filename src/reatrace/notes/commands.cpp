@@ -523,13 +523,13 @@ void loopPlay() {
             b = std::max(b, nt.end);
         }
     }
-    if (b > a) {
-        setSelection(a, b);
+    if (b <= a) {
+        GetSet_LoopTimeRange2(NULL, false, false, &a, &b, false);
     }
-    GetSet_LoopTimeRange2(NULL, false, false, &a, &b, false);
     if (b <= a) {
         return;
     }
+    setSelection(a, b);
     GetSetRepeat(1);
     SetEditCurPos(a, false, false);
     OnPlayButton();
