@@ -249,6 +249,17 @@ int main() {
         assert(a > -2 && e > -2 && d < -8 && fabs(unison) < 1.5 && fabs(octave) < 1.5);
     }
 
+    // A scheduled note should leave the rests on both sides untouched.
+    {
+        Fx fx;
+        fx.set(100, -24, {{{1, 57}, {1.5, -1}}}, true);
+        const auto x = tone(57, 2.1);
+        const auto y = fx.run(x);
+        assert(gainDb(x, y, 0.3, 0.9) == 0);
+        assert(gainDb(x, y, 1.1, 1.4) < -10);
+        assert(gainDb(x, y, 1.6, 2.0) == 0);
+    }
+
     // ducking A3: A3 (with vibrato) comes through near the level, C4 and a sine between the
     // bands pass
     {

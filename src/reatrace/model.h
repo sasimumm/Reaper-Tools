@@ -160,6 +160,5 @@ std::optional<ChordTones> chordTones(std::string_view name);
 // "0 4 1 0xAB5", E major): the root (0 = C) and the scale as MIDI_GetScale gives it.
 std::optional<std::pair<int, int>> keySigLine(std::string_view line);
 
-// The isolate filter's pitch changes: (start seconds, pitch) of the first `max` spans by start that
-// end after `from`.
+// Up to max isolate changes (seconds, MIDI pitch or -1 for a rest) for notes ending after from.
 std::vector<std::pair<double, int>> pitchSchedule(std::vector<Note> spans, double from, size_t max);

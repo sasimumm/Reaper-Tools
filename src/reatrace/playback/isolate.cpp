@@ -143,7 +143,7 @@ void updateIsolate() {
         now, g_session.notesVersion, g_session.ed.active() ? g_session.ed.moves : -1,
         g_analysis.valVersion, g_session.voice, g_session.editing, g_settings.isolateAll,
         g_ui.hiddenVoices, g_settings.isolateWidth, g_settings.isolateBackground,
-        g_settings.isolateDuck, g_settings.suggestFrom);
+        g_settings.isolateDuck, g_settings.suggestFrom, g_settings.np.a4);
     static std::remove_const_t<decltype(inputs)> s_inputs;
     if (!playing && inputs == s_inputs && g_sentTo == guid) {
         return;
@@ -171,7 +171,7 @@ void updateIsolate() {
         }
         const bool edited = g_session.editing >> voice & 1;
         for (const Note &n : edited ? g_session.ed.notes : g_session.others[idx(voice)].notes) {
-            if ((!edited || noteVoice(n) == voice) && n.end > now - 1 && n.start < horizon) {
+            if ((!edited || noteVoice(n) == voice) && n.end > now && n.start < horizon) {
                 spans[idx(voice)].push_back(n);
             }
         }
@@ -181,7 +181,7 @@ void updateIsolate() {
     for (size_t i = 0; i < sug.size(); i++) {
         const double a = frameTime(sug[i].f0), b = frameTime(sug[i].f1 + 1);
         const int voice = suggestionVoice(i);
-        if (!duck && voice >= 0 && b > now - 1 && a < horizon && followed(voice) && !covered(i)) {
+        if (!duck && voice >= 0 && b > now && a < horizon && followed(voice) && !covered(i)) {
             spans[idx(voice)].push_back({a, b, static_cast<int>(lround(sug[i].pitch)), false, -1});
         }
     }
@@ -192,12 +192,14 @@ void updateIsolate() {
     v[1] = g_settings.isolateBackground;
     v[2] = duck ? 1 : 0;
     for (int voice = 0; voice < WINDOW_VOICES; voice++) {
-        const auto sched = pitchSchedule(spans[idx(voice)], now - 1, ISOLATE_CHANGES);
+        const auto sched = pitchSchedule(spans[idx(voice)], now, ISOLATE_CHANGES);
         size_t at = idx(isolateParam(voice));
         v[at++] = static_cast<double>(sched.size());
         for (const auto &[t, p] : sched) {
             v[at++] = t;
-            v[at++] = p + 12 * log2(g_settings.np.a4 / 440); // the JSFX's pitches are at A4 = 440
+            v[at++] =
+                p < 0 ? -1
+                      : p + 12 * log2(g_settings.np.a4 / 440); // the JSFX's pitches are at A4 = 440
         }
     }
 

@@ -54,7 +54,7 @@ v = 0;
 loop(VOICES,
   base = FIRST + v * STRIDE;
   cnt = slider(base);
-  target = cnt > 0 ? slider(base + 2) : -1; // before the first change: its pitch
+  target = -1; // pass through until the first onset
   i = 0;
   loop(cnt, slider(base + 1 + 2 * i) <= play_position ? target = slider(base + 2 + 2 * i); i += 1);
   target >= 0 ? (

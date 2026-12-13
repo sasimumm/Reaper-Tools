@@ -135,8 +135,11 @@ int main() {
             {5, 6, 67, false, -1}
         };
         const auto s = pitchSchedule(spans, 2, 2);
-        assert(s.size() == 2 && s[0] == std::make_pair(1.0, 62) && s[1] == std::make_pair(3.0, 64));
+        assert(s.size() == 2 && s[0] == std::make_pair(1.0, 62) && s[1] == std::make_pair(2.5, -1));
         assert(pitchSchedule(spans, 10, 5).empty());
+        const auto overlap = pitchSchedule({{0, 3, 60}, {1, 2, 64}, {3, 4, 62}}, 0, 8);
+        assert((overlap ==
+                std::vector<std::pair<double, int>>{{0, 60}, {1, 64}, {2, 60}, {3, 62}, {4, -1}}));
     }
 
     // intervals: Dorico's syntax, diatonic in the scale unless a quality is given

@@ -8,6 +8,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <limits>
 #include <span>
 #include <string_view>
 
@@ -155,14 +156,37 @@ double followPage(double t0, double width, double prev, double now) {
 
 std::vector<std::pair<double, int>> pitchSchedule(std::vector<Note> spans, double from,
                                                   size_t max) {
-    std::sort(spans.begin(), spans.end(),
-              [](const Note &a, const Note &b) { return a.start < b.start; });
+    std::stable_sort(spans.begin(), spans.end(),
+                     [](const Note &a, const Note &b) { return a.start < b.start; });
     std::vector<std::pair<double, int>> out;
-    for (const Note &n : spans) {
-        if (n.end > from && out.size() < max) {
-            out.emplace_back(n.start, n.pitch);
+    // The latest onset wins. Resume an overlapping longer note when it ends.
+    std::vector<const Note *> active;
+    const auto finishBefore = [&](double next) {
+        while (!active.empty() && active.back()->end <= next && out.size() < max) {
+            const double end = active.back()->end;
+            while (!active.empty() && active.back()->end <= end) {
+                active.pop_back();
+            }
+            if (end < next) {
+                out.emplace_back(end, active.empty() ? -1 : active.back()->pitch);
+            }
         }
+    };
+    for (const Note &n : spans) {
+        if (n.end <= from || n.end <= n.start || n.muted) {
+            continue;
+        }
+        finishBefore(n.start);
+        if (!out.empty() && out.back().first == n.start) {
+            out.back().second = n.pitch;
+        } else if (out.size() < max) {
+            out.emplace_back(n.start, n.pitch);
+        } else {
+            break;
+        }
+        active.push_back(&n);
     }
+    finishBefore(std::numeric_limits<double>::infinity());
     return out;
 }
 
