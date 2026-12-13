@@ -170,7 +170,7 @@ void NoteEditor::mouseMove(const ViewMap &v, double x, double y, int mods) {
             double next = 1e300, prev = -1e300;
             for (size_t j = 0; j < orig.size(); j++) {
                 const Note &q = orig[j];
-                if (j == i || q.pitch != o.pitch || q.chan != o.chan) {
+                if (j == i || q.voice != o.voice || q.pitch != o.pitch || q.chan != o.chan) {
                     continue;
                 }
                 if (q.start > o.start) {

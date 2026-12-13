@@ -28,6 +28,17 @@ int main() {
            ed.notes[0].idx == -1);
     assert(near(ed.notes[0].start, 1.0) && near(ed.notes[0].end, 2.0));
 
+    // A note on another voice cannot constrain the resize.
+    {
+        NoteEditor e;
+        e.notes = {{1, 3, 60, false, 0}, {0, 2, 60, true, 1}};
+        e.notes[0].voice = 1;
+        e.notes[1].voice = 0;
+        e.mouseDown(v, 199, y60, 0);
+        assert(e.mouseUp(v, 249, y60, 0));
+        assert(near(e.notes[1].end, 2.5));
+    }
+
     // Just above a note (but within a row's height) draws rather than grabbing the note.
     {
         NoteEditor e;
