@@ -2,11 +2,32 @@ package main
 
 import (
 	"math"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/loov/logicx"
 )
+
+func TestWriteProject(t *testing.T) {
+	out := filepath.Join(t.TempDir(), "song.rpp")
+	if err := writeProject(out, "original", false); err != nil {
+		t.Fatal(err)
+	}
+	if err := writeProject(out, "replacement", false); err == nil || !strings.Contains(err.Error(), "-force") {
+		t.Fatalf("expected overwrite warning, got %v", err)
+	}
+	if got, err := os.ReadFile(out); err != nil || string(got) != "original" {
+		t.Fatalf("existing project changed: %q, %v", got, err)
+	}
+	if err := writeProject(out, "replacement", true); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := os.ReadFile(out); err != nil || string(got) != "replacement" {
+		t.Fatalf("forced replacement: %q, %v", got, err)
+	}
+}
 
 func TestSeconds(t *testing.T) {
 	// 120 bpm for two bars, then 60 bpm.

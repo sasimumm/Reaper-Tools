@@ -7,6 +7,7 @@ package main
 import (
 	"cmp"
 	"encoding/binary"
+	"errors"
 	"flag"
 	"fmt"
 	"math"
@@ -28,11 +29,12 @@ const (
 )
 
 func main() {
+	force := flag.Bool("force", false, "replace an existing REAPER project")
 	output := flag.String("o", "", "REAPER project to write (default: beside the project, with .rpp)")
 	alternative := flag.String("alternative", "", "project alternative (default: first)")
 	flag.Parse()
 	if flag.NArg() != 1 {
-		fmt.Fprintln(os.Stderr, "usage: logicx-to-reaper [-o song.rpp] [-alternative name] song.logicx")
+		fmt.Fprintln(os.Stderr, "usage: logicx-to-reaper [-force] [-o song.rpp] [-alternative name] song.logicx")
 		os.Exit(2)
 	}
 	project := filepath.Clean(flag.Arg(0))
@@ -40,13 +42,13 @@ func main() {
 	if out == "" {
 		out = strings.TrimSuffix(project, filepath.Ext(project)) + ".rpp"
 	}
-	if err := convert(project, *alternative, out); err != nil {
+	if err := convert(project, *alternative, out, *force); err != nil {
 		fmt.Fprintln(os.Stderr, "logicx-to-reaper:", err)
 		os.Exit(1)
 	}
 }
 
-func convert(project, name, out string) error {
+func convert(project, name, out string, force bool) error {
 	bundle, err := logicx.OpenBundle(project)
 	if err != nil {
 		return err
@@ -59,7 +61,35 @@ func convert(project, name, out string) error {
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(out, []byte(render(alt, media)), 0o644)
+	return writeProject(out, render(alt, media), force)
+}
+
+// Write replacements beside the original so a failed write leaves it intact.
+func writeProject(out, project string, force bool) error {
+	var f *os.File
+	var err error
+	if force {
+		f, err = os.CreateTemp(filepath.Dir(out), ".logicx-*.rpp")
+	} else {
+		f, err = os.OpenFile(out, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
+		if errors.Is(err, os.ErrExist) {
+			return fmt.Errorf("%s already exists (use -force to replace it)", out)
+		}
+	}
+	if err != nil {
+		return err
+	}
+	_, err = f.WriteString(project)
+	if closeErr := f.Close(); err == nil {
+		err = closeErr
+	}
+	if err == nil && force {
+		err = os.Rename(f.Name(), out)
+	}
+	if err != nil {
+		os.Remove(f.Name())
+	}
+	return err
 }
 
 // chooseAlternative returns the named alternative, or the first one when no
