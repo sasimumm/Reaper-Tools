@@ -1,6 +1,6 @@
 module github.com/sasimumm/Reaper-Tools/src/logicx-to-reaper
 
-go 1.27.2
+go 1.27.5
 
 require github.com/loov/logicx v0.1.2-0.20261011110946-3c495121659d
 
