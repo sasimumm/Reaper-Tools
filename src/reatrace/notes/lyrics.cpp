@@ -131,12 +131,16 @@ static std::string trimmed(std::string text) {
 }
 
 // commit: store the typed text; dir: then edit the next (1) / previous (-1) note, or stop (0)
-void endLyric(bool commit, int dir) {
+void endLyric(bool commit, int dir, bool hyphen) {
     if (!g_ui.edit) {
         return;
     }
-    char buf[1024] = "";
-    GetWindowText(g_ui.edit, buf, sizeof(buf));
+    std::string buf(static_cast<size_t>(GetWindowTextLength(g_ui.edit)) * 4 + 1, '\0');
+    GetWindowText(g_ui.edit, buf.data(), static_cast<int>(buf.size()));
+    buf.resize(strlen(buf.c_str()));
+    if (hyphen) {
+        buf += '-';
+    }
     DestroyWindow(g_ui.edit);
     g_ui.edit = NULL;
     SetFocus(g_ui.hwnd);

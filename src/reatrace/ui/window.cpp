@@ -543,10 +543,7 @@ int Window_TranslateAccel(MSG *msg) {
                 return 1;
             }
             if (key == '-' && !(flags & FVIRTKEY)) { // hyphen: this syllable joins the next one
-                char buf[1024] = "";
-                GetWindowText(g_ui.edit, buf, sizeof(buf) - 1);
-                SetWindowText(g_ui.edit, (std::string(buf) + "-").c_str());
-                endLyric(true, 1);
+                endLyric(true, 1, true);
                 return 1;
             }
             if (key == VK_RETURN) {
