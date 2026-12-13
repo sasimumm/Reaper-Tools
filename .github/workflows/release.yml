@@ -132,10 +132,10 @@ jobs:
           Unzip your platform's zip into REAPER's UserPlugins folder (Options › Show REAPER resource
           path), then restart REAPER.
 
-          - macOS 13.3 or newer, Apple Silicon and Intel. The extensions aren't notarized, so clear
-            the download quarantine first:
+          - macOS 13.3 or newer, Apple Silicon and Intel. The extensions aren't notarized.
+            If you trust the download, open Terminal in UserPlugins and run
 
-                xattr -dr com.apple.quarantine ~/Library/Application\ Support/REAPER/UserPlugins
+                xattr -d com.apple.quarantine reaper_reachords.dylib reaper_reatrace.dylib
 
           - Windows x64 and Linux (x86_64, aarch64; glibc 2.35 or newer): ReaTrace's suggestions come
             from its own estimator only, as basic-pitch runs through Apple's CoreML.
