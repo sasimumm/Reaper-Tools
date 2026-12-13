@@ -427,11 +427,11 @@ static void drawSuggestions(Canvas &cv, const Rect &n) {
     const auto op = [&](int a) { return iround(a * opacity); };
     for (size_t i = 0; i < sug.size(); i++) {
         const Segment &sg = sug[i];
-        int x0 = 0, y0 = 0, x1 = 0, y1 = 0;
-        segmentRect(sg, &x0, &y0, &x1, &y1);
-        if (x1 < n.l || x0 > n.r || suggestionHidden(i) || covered(i)) {
+        const Rect rect = segmentRect(sg);
+        if (!visibleSuggestion(i, n, rect)) {
             continue;
         }
+        const auto [x0, y0, x1, y1] = rect;
 
         // dashed in the colour of the voice A puts it in (not a note yet), on a dark outline and
         // a tint so it stands out from bright energy

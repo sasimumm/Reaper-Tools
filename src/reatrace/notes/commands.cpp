@@ -180,17 +180,24 @@ bool covered(size_t i) {
 
 // A suggestion's rect in window pixels: its time span on its rounded pitch's row, at least 2 px
 // wide and 3 px high.
-void segmentRect(const Segment &sg, int *x0, int *y0, int *x1, int *y1) {
+Rect segmentRect(const Segment &sg) {
     const int p = static_cast<int>(lround(sg.pitch));
-    *x0 = static_cast<int>(lround(g_ui.view.x(frameTime(sg.f0))));
-    *x1 = std::max(*x0 + 2, static_cast<int>(lround(g_ui.view.x(frameTime(sg.f1 + 1)))));
-    *y0 = static_cast<int>(lround(g_ui.view.y(p + 0.5)));
-    *y1 = std::max(*y0 + 3, static_cast<int>(lround(g_ui.view.y(p - 0.5))));
+    const int x = static_cast<int>(lround(g_ui.view.x(frameTime(sg.f0))));
+    const int y = static_cast<int>(lround(g_ui.view.y(p + 0.5)));
+    return {
+        x, y, std::max(x + 2, static_cast<int>(lround(g_ui.view.x(frameTime(sg.f1 + 1))))),
+        std::max(y + 3, static_cast<int>(lround(g_ui.view.y(p - 0.5))))
+    };
 }
 
-bool suggestionHidden(size_t i) {
+bool visibleSuggestion(size_t i, const Rect &area, const Rect &rect) {
+    if (!g_settings.suggest ||
+        (g_settings.suggestFrom == FROM_REFERENCE && g_settings.referenceOpacity <= 0) ||
+        rect.r <= area.l || rect.l >= area.r || rect.b <= area.t || rect.t >= area.b) {
+        return false;
+    }
     const int v = suggestionVoice(i);
-    return v >= 0 && (g_ui.hiddenVoices >> v & 1);
+    return (v < 0 || !(g_ui.hiddenVoices >> v & 1)) && !covered(i);
 }
 
 // The shown, uncovered suggestion at window pixel (x, y), or -1.
@@ -201,10 +208,10 @@ int suggestionAt(int x, int y) {
     const int slop = SUGGESTION_HIT_SLOP;
     const std::vector<Segment> &sug = suggestions();
     for (size_t i = 0; i < sug.size(); i++) {
-        int x0 = 0, y0 = 0, x1 = 0, y1 = 0;
-        segmentRect(sug[i], &x0, &y0, &x1, &y1);
-        const bool inside = x >= x0 - slop && x < x1 + slop && y >= y0 - slop && y < y1 + slop;
-        if (inside && !suggestionHidden(i) && !covered(i)) {
+        const Rect rect = segmentRect(sug[i]);
+        const bool inside =
+            x >= rect.l - slop && x < rect.r + slop && y >= rect.t - slop && y < rect.b + slop;
+        if (inside && visibleSuggestion(i, noteArea(), rect)) {
             return static_cast<int>(i);
         }
     }
@@ -286,6 +293,9 @@ void acceptSuggestion(int i) {
 
 // A: every suggestion in view into its voice, as one undo point. Crowded-out ones (grey) are left.
 void acceptVisibleSuggestions() {
+    if (!g_settings.suggest) {
+        return;
+    }
     const Rect n = noteArea();
     std::array<std::vector<Note>, WINDOW_VOICES> byVoice;
     const std::vector<Segment> &sug = suggestions();
@@ -293,8 +303,7 @@ void acceptVisibleSuggestions() {
         const Segment &sg = sug[i];
         const double a = frameTime(sg.f0), b = frameTime(sg.f1 + 1);
         const int v = suggestionVoice(i);
-        if (v < 0 || suggestionHidden(i) || b < g_ui.view.t(n.l) || a > g_ui.view.t(n.r) ||
-            covered(i)) {
+        if (v < 0 || !visibleSuggestion(i, n, segmentRect(sg))) {
             continue;
         }
         byVoice[idx(v)].push_back({a, b, static_cast<int>(lround(sg.pitch)), false, -1});
