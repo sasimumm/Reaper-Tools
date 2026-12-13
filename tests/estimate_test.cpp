@@ -7,6 +7,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <iostream>
 #include <span>
 #include <stdexcept>
 #include <string>
@@ -248,9 +249,9 @@ int main() {
     std::string err;
     auto t0 = std::chrono::steady_clock::now();
     const bool ok = runBasicPitch(BASIC_PITCH_MODEL, x, s.frames, bp, &err);
-    printf(
-        "basic-pitch: %s %.0f ms for 8 s\n", ok ? "ok" : err.c_str(),
-        std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count());
+    const auto elapsed = std::chrono::steady_clock::now() - t0;
+    std::cout << "basic-pitch: " << (ok ? "ok" : err) << ' '
+              << std::chrono::round<std::chrono::milliseconds>(elapsed).count() << " ms for 8 s\n";
     assert(ok && bp.frames == s.frames);
 
     // each tone's onset posterior peaks within 2 frames of its start; (time, pitch)
@@ -322,8 +323,8 @@ int main() {
             }
             return false;
         };
-        printf("octave pair: D5 found %s without doublings, %s with\n", has(e0, 74) ? "yes" : "no",
-               has(e, 74) ? "yes" : "no");
+        std::cout << "octave pair: D5 found " << (has(e0, 74) ? "yes" : "no")
+                  << " without doublings, " << (has(e, 74) ? "yes" : "no") << " with\n";
         assert(has(e, 62) && has(e, 74));
 
         // one voice, even partials 3x as strong

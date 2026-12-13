@@ -724,9 +724,10 @@ static void drawStatus(Canvas &cv, HDC dc, const Layout &L) {
         if (step <= 0) {
             snapName += " bar";
         } else {
-            snprintf(buf, sizeof(buf), " 1/%d%s", iround(4 / straight),
-                     g_settings.gridTriplets ? "T" : "");
-            snapName += buf;
+            snapName += " 1/" + std::to_string(iround(4 / straight));
+            if (g_settings.gridTriplets) {
+                snapName += 'T';
+            }
         }
         if (g_settings.gridDiv == 0) {
             snapName += " (zoom)";
