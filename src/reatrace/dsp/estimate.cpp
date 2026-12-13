@@ -2,9 +2,6 @@
 // segmentation, octave doublings, the vote's CQT/CFP front ends, and voice assignment.
 #include "dsp/estimate.h"
 
-#define ACCELERATE_NEW_LAPACK
-#include <Accelerate/Accelerate.h>
-
 #include <algorithm>
 #include <array>
 #include <atomic>
@@ -16,6 +13,7 @@
 #include <tuple>
 #include <utility>
 
+#include "dsp/accelerate.h"
 #include "dsp/parallel.h"
 #include "dsp/wdlfft.h"
 #include "index.h"

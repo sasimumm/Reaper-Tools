@@ -116,6 +116,10 @@ target_compile_definitions(estimate_test PRIVATE BASIC_PITCH_MODEL="${BASIC_PITC
 target_link_libraries(estimate_test PRIVATE "-framework Foundation" "-framework CoreML" "-framework Accelerate")
 add_dependencies(estimate_test basic_pitch_model)
 
+add_executable(accelerate_test tests/accelerate_test.cpp)
+target_compile_options(accelerate_test PRIVATE -UNDEBUG)
+target_link_libraries(accelerate_test PRIVATE "-framework Accelerate")
+
 # The isolate JSFX run through EEL2 (portable interpreter, not REAPER's JIT; same language).
 set(EEL2 ${WDL}/eel2)
 add_library(eel2 STATIC ${EEL2}/nseel-caltab.c ${EEL2}/nseel-compiler.c ${EEL2}/nseel-eval.c
@@ -128,7 +132,7 @@ target_link_libraries(isolate_test PRIVATE eel2)
 target_compile_options(isolate_test PRIVATE -UNDEBUG)
 
 # the self-checks include ReaTrace's headers the same way
-foreach(t nsgt_test editor_test notesync_test model_test contour_test estimate_test isolate_test)
+foreach(t nsgt_test editor_test notesync_test model_test contour_test estimate_test isolate_test accelerate_test)
   target_include_directories(${t} PRIVATE src/reatrace src)
 endforeach()
 
@@ -136,7 +140,7 @@ endforeach()
 # separate build directory; the plugin itself is not sanitized (it runs inside REAPER).
 set(REATRACE_SANITIZE "" CACHE STRING "Sanitizers for the self-check programs, e.g. address,undefined or thread")
 if(REATRACE_SANITIZE)
-  foreach(t nsgt_test editor_test notesync_test model_test contour_test estimate_test isolate_test)
+  foreach(t nsgt_test editor_test notesync_test model_test contour_test estimate_test isolate_test accelerate_test)
     target_compile_options(${t} PRIVATE -fsanitize=${REATRACE_SANITIZE} -fno-omit-frame-pointer -fno-sanitize-recover=all -g)
     target_link_options(${t} PRIVATE -fsanitize=${REATRACE_SANITIZE})
   endforeach()

@@ -1,6 +1,6 @@
 # Shortcuts for the CMake build; `make help` lists them.
 BUILD ?= build
-TESTS = nsgt_test editor_test notesync_test model_test contour_test estimate_test isolate_test
+TESTS = nsgt_test editor_test notesync_test model_test contour_test estimate_test isolate_test accelerate_test
 
 .PHONY: all build deploy test asan tsan lint format format-check clean help
 
