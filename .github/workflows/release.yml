@@ -1,0 +1,143 @@
+# Push a tag like v0.1.0 to build and test on every platform and publish a release.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  macos:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+
+      # Universal (Apple Silicon and Intel); 13.3 is the oldest macOS with the cblas_sgemm we use.
+      - name: Build
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release \
+            "-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=13.3 \
+            -DUSERPLUGINS="$PWD/dist"
+          cmake --build build --parallel
+
+      - name: Test
+        run: make test
+
+      - name: Package
+        run: |
+          cmake --build build --target deploy
+          ditto -c -k --norsrc --noextattr dist "Reaper-Tools-$GITHUB_REF_NAME-macOS.zip"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos
+          path: Reaper-Tools-*.zip
+
+  # Ubuntu 22.04 for an older glibc (2.35), so the plugins load on more distributions; its own
+  # clang is too old for our warning flags, so clang 18 comes from apt.llvm.org.
+  linux:
+    strategy:
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-22.04
+          - arch: aarch64
+            runner: ubuntu-22.04-arm
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+
+      - name: Install clang
+        run: |
+          wget -q https://apt.llvm.org/llvm.sh
+          sudo bash llvm.sh 18
+
+      - name: Build
+        env:
+          CC: clang-18
+          CXX: clang++-18
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DUSERPLUGINS="$PWD/dist"
+          cmake --build build --parallel
+
+      - name: Test
+        run: make test
+
+      - name: Package
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: |
+          cmake --build build --target deploy
+          (cd dist && zip -r "../Reaper-Tools-$GITHUB_REF_NAME-Linux-$ARCH.zip" .)
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-${{ matrix.arch }}
+          path: Reaper-Tools-*.zip
+
+  # Cross-built with llvm-mingw (clang, so the same warning flags); the self-checks are built but
+  # not run, as they run the same code on macOS and Linux.
+  windows:
+    runs-on: ubuntu-24.04
+    env:
+      LLVM_MINGW: llvm-mingw-20261202-ucrt-ubuntu-22.04-x86_64
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+
+      - name: Install llvm-mingw
+        run: |
+          curl -sL "https://github.com/mstorsjo/llvm-mingw/releases/download/20261202/$LLVM_MINGW.tar.xz" | tar -xJ
+          echo "$PWD/$LLVM_MINGW/bin" >> "$GITHUB_PATH"
+
+      - name: Build
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_SYSTEM_NAME=Windows \
+            -DCMAKE_C_COMPILER=x86_64-w64-mingw32-clang -DCMAKE_CXX_COMPILER=x86_64-w64-mingw32-clang++ \
+            -DCMAKE_RC_COMPILER=x86_64-w64-mingw32-windres -DUSERPLUGINS="$PWD/dist"
+          cmake --build build --parallel
+
+      - name: Package
+        run: |
+          cmake --build build --target deploy
+          (cd dist && zip -r "../Reaper-Tools-$GITHUB_REF_NAME-Windows-x64.zip" .)
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: Reaper-Tools-*.zip
+
+  release:
+    needs: [macos, linux, windows]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" Reaper-Tools-*.zip \
+            --title "$GITHUB_REF_NAME" --generate-notes --notes "$(cat <<'EOF'
+          Unzip your platform's zip into REAPER's UserPlugins folder (Options › Show REAPER resource
+          path), then restart REAPER.
+
+          - macOS 13.3 or newer, Apple Silicon and Intel. The extensions aren't notarized, so clear
+            the download quarantine first:
+
+                xattr -dr com.apple.quarantine ~/Library/Application\ Support/REAPER/UserPlugins
+
+          - Windows x64 and Linux (x86_64, aarch64; glibc 2.35 or newer): ReaTrace's suggestions come
+            from its own estimator only, as basic-pitch runs through Apple's CoreML.
+          EOF
+          )"

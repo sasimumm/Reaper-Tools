@@ -1,7 +1,7 @@
 # REAPER extensions
 
-Extensions for [REAPER](https://www.reaper.fm). Each one is its own `reaper_<name>.dylib` in
-REAPER's UserPlugins folder and works without the others. macOS only so far.
+Extensions for [REAPER](https://www.reaper.fm) on macOS, Windows and Linux. Each one is its own
+file in REAPER's UserPlugins folder and works without the others.
 
 ## ReaTrace
 
@@ -22,12 +22,11 @@ Chords stay on their beats when the tempo changes, and ReaTrace shows them in it
 
 ## Install
 
-There are no prebuilt binaries yet. Build from source (needs Xcode and CMake):
+Download your platform's zip from [Releases](https://github.com/sasimumm/Reaper-Tools/releases),
+unzip it into REAPER's UserPlugins folder (Options › Show REAPER resource path), and restart
+REAPER. The release notes have the details for each platform.
 
-    git submodule update --init
-    make deploy
-
-Then restart REAPER. [CONTRIBUTING.md](CONTRIBUTING.md) has the rest of the build.
+To build from source instead, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Third-party
 

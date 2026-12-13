@@ -28,6 +28,13 @@ Our sources build with strict warnings as errors (`-DREATRACE_WERROR=OFF` to rel
 clang-tidy finding. libc++'s hardening mode bounds-checks `std::vector`/`std::span`/`std::string`
 indexing, also in the extensions.
 
+## Releasing
+
+Push a tag like `v0.1.0`. The Release workflow (`.github/workflows/release.yml`) builds for macOS
+(universal, 13.3 and newer), Linux (x86_64 and aarch64, on Ubuntu 22.04 for glibc 2.35) and
+Windows (x64), runs the self-checks on macOS and Linux, and publishes a GitHub release with a zip
+per platform to unpack into UserPlugins.
+
 ## Platforms
 
 The UI code is written against the Win32 API, which REAPER's SWELL provides on macOS and Linux.
