@@ -12,11 +12,11 @@ jobs:
   macos:
     runs-on: macos-15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7.0.1
         with:
           submodules: true
 
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7.1.0
         with:
           go-version-file: src/logicx-to-reaper/go.mod
           cache-dependency-path: src/logicx-to-reaper/go.sum
@@ -52,7 +52,7 @@ jobs:
           cmake --build build --target deploy
           ditto -c -k --norsrc --noextattr dist "Reaper-Tools-$GITHUB_REF_NAME-macOS.zip"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: macos
           path: Reaper-Tools-*.zip
@@ -69,7 +69,7 @@ jobs:
             runner: ubuntu-22.04-arm
     runs-on: ${{ matrix.runner }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7.0.1
         with:
           submodules: true
 
@@ -96,7 +96,7 @@ jobs:
           cmake --build build --target deploy
           (cd dist && zip -r "../Reaper-Tools-$GITHUB_REF_NAME-Linux-$ARCH.zip" .)
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: linux-${{ matrix.arch }}
           path: Reaper-Tools-*.zip
@@ -108,7 +108,7 @@ jobs:
     env:
       LLVM_MINGW: llvm-mingw-20261202-ucrt-ubuntu-22.04-x86_64
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7.0.1
         with:
           submodules: true
 
@@ -129,7 +129,7 @@ jobs:
           cmake --build build --target deploy
           (cd dist && zip -r "../Reaper-Tools-$GITHUB_REF_NAME-Windows-x64.zip" .)
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: windows
           path: Reaper-Tools-*.zip
@@ -138,7 +138,7 @@ jobs:
     needs: [macos, linux, windows]
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8.0.2
         with:
           merge-multiple: true
 
