@@ -22,6 +22,7 @@
 #include "ui/paint.h"
 #include "ui/panel.h"
 #include "ui/toolbar.h"
+#include <set>
 
 // Zoom per pinch event: SWELL clamps each event's factor to 0.5..2, so only its direction is used.
 static const double PINCH_STEP = 1.03;
@@ -329,8 +330,7 @@ static const int SECTION = 0xA7;
 static int keyCode(int key, int flags) { return (flags & FVIRTKEY) ? key : key | CHARKEY; }
 
 // A shortcut (keyCode() form); true if handled.
-static bool onKey(int key) {
-    const int m = mods();
+static bool onKey(int key, int m) {
     if ((key == VK_DELETE || key == VK_BACK) && m == KEYMOD_SHIFT) {
         if (g_session.ed.clearLyrics()) {
             commitNotes();
@@ -380,9 +380,10 @@ static bool onKey(int key) {
         selectVoice(key - '1');
     } else if (key >= '1' && key < '1' + WINDOW_VOICES && m == KEYMOD_CMD) {
         moveSelectedToVoice(key - '1');
-    } else if ((key == VK_LEFT || key == VK_RIGHT) && !(m & ~KEYMOD_SHIFT)) {
+    } else if ((key == VK_LEFT || key == VK_RIGHT) && !(m & ~KEYMOD_SHIFT) &&
+               firstSelected() >= 0) {
         nudgeSelected(key == VK_LEFT ? -1 : 1, 0);
-    } else if ((key == VK_UP || key == VK_DOWN) && !(m & ~KEYMOD_SHIFT)) {
+    } else if ((key == VK_UP || key == VK_DOWN) && !(m & ~KEYMOD_SHIFT) && firstSelected() >= 0) {
         nudgeSelected(0, (key == VK_UP ? 1 : -1) * (m & KEYMOD_SHIFT ? 12 : 1));
     } else if (key == 'Q' && !m) {
         quantiseSelected();
@@ -453,59 +454,7 @@ static bool onKey(int key) {
     return true;
 }
 
-// Whether key (keyCode() form) with accelerator flags (FCONTROL, ...) is one of our shortcuts;
-// the rest stay REAPER's.
-static bool isOurKey(int key, int flags) {
-    const bool cmd = (flags & FCONTROL) != 0;
-    switch (key) {
-    case VK_DELETE:
-    case VK_BACK:
-    case VK_ESCAPE:
-    case VK_RETURN:
-    case '[' | CHARKEY:
-    case ']' | CHARKEY:
-    case '-' | CHARKEY:
-    case '=' | CHARKEY:
-    case ',' | CHARKEY:
-    case '.' | CHARKEY:
-    case SECTION | CHARKEY:
-    case '`' | CHARKEY:
-    case '?' | CHARKEY: return true;
-    case '/' | CHARKEY: return (flags & FSHIFT) != 0;
-    case VK_LEFT:
-    case VK_RIGHT:
-    case VK_UP:
-    case VK_DOWN: // with notes selected; otherwise REAPER's (move the edit cursor, ...)
-        return !cmd && !(flags & FALT) && firstSelected() >= 0;
-    case 'A': return true;
-    case 'I': return !cmd;
-    case 'V': return cmd;
-    case 'C': return cmd || !(flags & (FALT | FSHIFT));
-    case 'X':
-    case 'D': return cmd || !(flags & (FALT | FSHIFT));
-    case '1':
-    case '2':
-    case '3':
-    case '4': return !(flags & (FALT | FSHIFT));
-    case 'S':
-    case 'M':
-    case 'G':
-    case 'F':
-    case 'Z':
-    case 'H':
-    case 'P':
-    case 'N':
-    case 'Q':
-    case 'L':
-    case 'T':
-    case 'J':
-    case 'R':
-    case 'U':
-    case 'B': return !cmd && !(flags & (FALT | FSHIFT));
-    case 'K': return !cmd && !(flags & FSHIFT); // alt: split unsnapped
-    }
-    return false;
-}
+static std::set<int> g_handledKeys;
 
 // Returns 0: not for us, 1: handled, -1: to the focused control, -666: to REAPER's main window.
 int Window_TranslateAccel(MSG *msg) {
@@ -562,11 +511,15 @@ int Window_TranslateAccel(MSG *msg) {
     // commands.
     const int flags = static_cast<int>(msg->lParam);
     const int key = keyCode(static_cast<int>(msg->wParam), flags);
-    if (msg->message == WM_KEYDOWN && isOurKey(key, flags)) {
-        onKey(key);
-        return 1;
-    }
-    if (msg->message == WM_KEYUP && isOurKey(key, flags)) {
+    if (msg->message == WM_KEYDOWN) {
+        const int m = ((flags & FCONTROL) ? KEYMOD_CMD : 0) |
+                      ((flags & FSHIFT) ? KEYMOD_SHIFT : 0) | ((flags & FALT) ? KEYMOD_ALT : 0);
+        if (onKey(key, m)) {
+            g_handledKeys.insert(key);
+            return 1;
+        }
+        g_handledKeys.erase(key);
+    } else if (msg->message == WM_KEYUP && g_handledKeys.erase(key)) {
         return 1;
     }
     return -666; // everything else (space = play/stop, ...) uses REAPER's main shortcuts
@@ -606,7 +559,7 @@ static INT_PTR handleMessage(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) 
     }
     case WM_SIZE: redraw(); return 0;
     case WM_KEYDOWN:
-        return onKey(keyCode(static_cast<int>(wParam), static_cast<int>(lParam))) ? 0 : 1;
+        return onKey(keyCode(static_cast<int>(wParam), static_cast<int>(lParam)), mods()) ? 0 : 1;
     case WM_LBUTTONDOWN: {
         const int x = GET_X_LPARAM(lParam), y = GET_Y_LPARAM(lParam);
         syncViewOrigin();
@@ -795,6 +748,7 @@ static INT_PTR handleMessage(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) 
         DestroyWindow(hwnd);
         return 0;
     case WM_DESTROY:
+        g_handledKeys.clear();
         // a gesture in progress (D pressed mid-drag) ends with the window: its mouse up won't come
         if (g_drag == DRAG_NOTES) {
             g_session.ed.cancel();
