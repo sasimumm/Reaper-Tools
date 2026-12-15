@@ -6,6 +6,7 @@
 #include "analysis.h"
 #include "index.h"
 #include "notes/commands.h"
+#include "notes/takesync.h"
 #include "settings.h"
 #include "ui/theme.h"
 #include "ui/tracks.h"
@@ -461,26 +462,6 @@ static void applySpeed() {
     CSurf_OnPlayRateChange(rate);
 }
 
-// The voice tracks that exist for the audio item; looked up again after each project change (read
-// every frame).
-static std::vector<MediaTrack *> voiceTracks() {
-    static std::vector<MediaTrack *> out;
-    static int change = -1;
-    static MediaItem *audio = NULL;
-    if (change == GetProjectStateChangeCount(NULL) && audio == g_session.audio) {
-        return out;
-    }
-    change = GetProjectStateChangeCount(NULL);
-    audio = g_session.audio;
-    out.clear();
-    for (int v = 0; v < WINDOW_VOICES; v++) {
-        if (MediaItem *it = VoiceItem(g_session.audio, v, false)) {
-            out.push_back(GetMediaItem_Track(it));
-        }
-    }
-    return out;
-}
-
 // Mutes the audio or the voice tracks for g_listen.
 static void applyListen() {
     if (MediaTrack *a = GetMediaItem_Track(g_session.audio)) {
@@ -522,7 +503,7 @@ void setSpeed(int index) {
 // Mutes and volume can also change in REAPER: show what the tracks say.
 static void readBalance() {
     MediaTrack *a = GetMediaItem_Track(g_session.audio);
-    const std::vector<MediaTrack *> vt = voiceTracks();
+    const auto &vt = voiceTracks();
     const bool audioMuted = a && GetMediaTrackInfo_Value(a, "B_MUTE") != 0;
     const bool notesMuted = !vt.empty() && GetMediaTrackInfo_Value(vt[0], "B_MUTE") != 0;
     if (audioMuted && !notesMuted) {

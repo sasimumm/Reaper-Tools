@@ -43,6 +43,8 @@ struct Session {
     MediaItem *audio = NULL, *midi = NULL; // midi: the active voice's notes item
     int voice = 0;                         // active voice, 0 = lead
     std::array<OtherVoice, WINDOW_VOICES> others;
+    std::vector<MediaTrack *> voiceTracks;
+    int voiceTracksChange = -1; // project change count when the tracks were looked up
     // as analysed: item position and length, take start offset (seconds), take playrate
     double audioPos = 0, audioLen = 0, audioOffs = 0, audioRate = 1;
     bool autoOnInstall = false; // calibrate this recording when its first analysis arrives

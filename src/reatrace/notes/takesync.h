@@ -13,6 +13,8 @@ void loadOtherVoices(bool force); // the other voices' notes, for display; force
 // changed since they were loaded (the edit is dropped).
 // A move or batch of suggested notes may also target voices outside the editor.
 bool commitNotes(int moveTo = -1, std::span<const Note> additions = {});
+// The audio item's voice tracks, shared by the balance controls and reference picker.
+const std::vector<MediaTrack *> &voiceTracks();
 // Makes REAPER's selected tracks with MIDI items (and those in selected folders) the reference,
 // leaving out the voice tracks; false if there are none.
 bool pickReference();

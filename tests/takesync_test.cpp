@@ -7,9 +7,11 @@
 static int source = 1, destination = 0;
 static bool available = false;
 static int *lead = &source;
+static int lookups;
 static int &count(MediaItem_Take *take) { return *reinterpret_cast<int *>(take); }
 
 MediaItem *VoiceItem(MediaItem *, int voice, bool) {
+    ++lookups;
     if (voice == 0) {
         return reinterpret_cast<MediaItem *>(lead);
     }
@@ -168,4 +170,16 @@ int main() {
     itemMuted = false;
     loadReference();
     assert(g_session.reference.size() == 1);
+
+    // Every visible track checks eligibility. Scan the voices once per project change.
+    static int change = 0;
+    GetProjectStateChangeCount = [](ReaProject *) { return change; };
+    GetMediaItem_Track = [](MediaItem *item) { return reinterpret_cast<MediaTrack *>(item); };
+    auto *track = GetTrack(nullptr, 0);
+    lookups = 0;
+    assert(canReference(track) && canReference(track) && voiceTracks().size() == 2);
+    assert(lookups == WINDOW_VOICES);
+    lead = &reference;
+    ++change;
+    assert(!canReference(track) && lookups == 2 * WINDOW_VOICES);
 }

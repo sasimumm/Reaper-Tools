@@ -231,6 +231,7 @@ bool notesStale() {
 // Reads the edited voices' notes into the editor (cancelling any gesture), as the new baseline
 // for commitNotes(). The active voice's come last, so they are drawn and hit on top.
 void loadNotes() {
+    g_session.voiceTracksChange = -1;
     g_session.ed.cancel();
     g_session.ed.notes.clear();
     g_session.ed.deleted.clear();
@@ -420,10 +421,8 @@ static bool hasMIDI(MediaTrack *tr) {
     return false;
 }
 
-static std::vector<MediaTrack *> voiceTracks();
-
 bool pickReference() {
-    const std::vector<MediaTrack *> voices = voiceTracks();
+    const auto &voices = voiceTracks();
     std::string ref;
     int inside = 0; // folder depth inside a selected folder
     for (int i = 0; i < CountTracks(NULL); i++) {
@@ -444,18 +443,24 @@ bool pickReference() {
 }
 
 // The voice tracks of the audio item, which can't be its reference.
-static std::vector<MediaTrack *> voiceTracks() {
+const std::vector<MediaTrack *> &voiceTracks() {
+    const int change = GetProjectStateChangeCount(NULL);
+    if (change == g_session.voiceTracksChange) {
+        return g_session.voiceTracks;
+    }
     std::vector<MediaTrack *> voices;
     for (int v = 0; v < WINDOW_VOICES; v++) {
         if (MediaItem *item = VoiceItem(g_session.audio, v, false)) {
             voices.push_back(GetMediaItem_Track(item));
         }
     }
-    return voices;
+    g_session.voiceTracks = std::move(voices);
+    g_session.voiceTracksChange = change;
+    return g_session.voiceTracks;
 }
 
 bool canReference(MediaTrack *tr) {
-    const std::vector<MediaTrack *> voices = voiceTracks();
+    const auto &voices = voiceTracks();
     return hasMIDI(tr) && std::find(voices.begin(), voices.end(), tr) == voices.end();
 }
 
