@@ -150,6 +150,15 @@ if(NOT WIN32)
   target_compile_definitions(takesync_test PRIVATE SWELL_PROVIDED_BY_APP)
 endif()
 
+add_executable(playback_test tests/playback_test.cpp src/reatrace/playback/isolate.cpp
+  src/reatrace/playback/isolatefx.cpp src/reatrace/model.cpp)
+target_include_directories(playback_test SYSTEM PRIVATE vendor/reaper-sdk/sdk ${WDL})
+target_compile_definitions(playback_test PRIVATE PLAYBACK_TEST_DIR="${CMAKE_BINARY_DIR}/playback-test")
+target_compile_options(playback_test PRIVATE -UNDEBUG)
+if(NOT WIN32)
+  target_compile_definitions(playback_test PRIVATE SWELL_PROVIDED_BY_APP)
+endif()
+
 add_executable(model_test tests/model_test.cpp src/reatrace/model.cpp src/reatrace/dsp/nsgt.cpp ${WDL}/fft.c)
 target_include_directories(model_test SYSTEM PRIVATE ${WDL})
 target_compile_options(model_test PRIVATE -UNDEBUG)
@@ -189,7 +198,7 @@ target_link_libraries(isolate_test PRIVATE eel2)
 target_compile_options(isolate_test PRIVATE -UNDEBUG)
 
 # the self-checks include ReaTrace's headers the same way
-set(TESTS nsgt_test editor_test notesync_test takesync_test model_test contour_test isolate_test accelerate_test)
+set(TESTS nsgt_test editor_test notesync_test takesync_test playback_test model_test contour_test isolate_test accelerate_test)
 if(APPLE)
   list(APPEND TESTS estimate_test)
 endif()

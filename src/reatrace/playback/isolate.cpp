@@ -6,7 +6,6 @@
 #include <fstream>
 #include <span>
 #include <sstream>
-#include <string_view>
 #include <tuple>
 #include <utility>
 
@@ -60,8 +59,7 @@ static struct {
     std::string guid;
 } g_fx;
 
-// The filter's track and index there; {NULL, -1} if it is gone. One found on the audio track by its
-// description (left by an earlier session) is taken as the filter.
+// Only the instance we added belongs to this editor. FX names can be changed by the user.
 static std::pair<MediaTrack *, int> findFX() {
     if (g_fx.track && ValidatePtr2(NULL, g_fx.proj, "ReaProject*") &&
         ValidatePtr2(g_fx.proj, g_fx.track, "MediaTrack*")) {
@@ -72,15 +70,6 @@ static std::pair<MediaTrack *, int> findFX() {
         }
     }
     g_fx = {};
-    MediaTrack *tr = audioTrack();
-    for (int i = 0; tr && i < TrackFX_GetCount(tr); i++) {
-        char name[256] = "";
-        TrackFX_GetFXName(tr, i, name, sizeof(name));
-        if (std::string_view(name).find(ISOLATE_DESC) != std::string_view::npos) {
-            g_fx = {EnumProjects(-1, NULL, 0), tr, fxGUID(tr, i)};
-            return {tr, i};
-        }
-    }
     return {NULL, -1};
 }
 
@@ -110,6 +99,12 @@ void setIsolate(bool on) {
         return;
     }
     g_fx = {EnumProjects(-1, NULL, 0), tr, fxGUID(tr, added)};
+    if (g_fx.guid.empty()) {
+        TrackFX_Delete(tr, added);
+        g_fx = {};
+        ReportFailure("isolate", "couldn't identify the new isolate FX");
+        return;
+    }
     updateIsolate();
 }
 
