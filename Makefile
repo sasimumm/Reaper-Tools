@@ -1,6 +1,6 @@
 # Shortcuts for the CMake build; `make help` lists them.
 BUILD ?= build
-TESTS = nsgt_test editor_test notesync_test takesync_test playback_test model_test contour_test isolate_test accelerate_test
+TESTS = nsgt_test analysis_test editor_test notesync_test takesync_test playback_test model_test contour_test isolate_test accelerate_test
 ifeq ($(shell uname),Darwin)
 TESTS += estimate_test # needs basic-pitch (CoreML)
 endif

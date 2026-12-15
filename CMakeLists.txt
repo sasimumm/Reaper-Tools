@@ -137,6 +137,18 @@ add_executable(nsgt_test tests/nsgt_test.cpp src/reatrace/dsp/nsgt.cpp ${WDL}/ff
 target_include_directories(nsgt_test SYSTEM PRIVATE ${WDL})
 target_compile_options(nsgt_test PRIVATE -UNDEBUG)
 
+add_executable(analysis_test tests/analysis_test.cpp src/reatrace/analysis.cpp
+  src/reatrace/dsp/contour.cpp src/reatrace/dsp/estimate.cpp src/reatrace/dsp/basicpitch_stub.cpp
+  src/reatrace/dsp/nsgt.cpp ${WDL}/fft.c)
+target_include_directories(analysis_test SYSTEM PRIVATE vendor/reaper-sdk/sdk ${WDL})
+target_compile_options(analysis_test PRIVATE -UNDEBUG)
+if(NOT WIN32)
+  target_compile_definitions(analysis_test PRIVATE SWELL_PROVIDED_BY_APP)
+endif()
+if(APPLE)
+  target_link_libraries(analysis_test PRIVATE "-framework Accelerate")
+endif()
+
 add_executable(editor_test tests/editor_test.cpp src/reatrace/notes/editor.cpp)
 
 add_executable(notesync_test tests/notesync_test.cpp src/reatrace/notes/notesync.cpp)
@@ -199,7 +211,7 @@ target_link_libraries(isolate_test PRIVATE eel2)
 target_compile_options(isolate_test PRIVATE -UNDEBUG)
 
 # the self-checks include ReaTrace's headers the same way
-set(TESTS nsgt_test editor_test notesync_test takesync_test playback_test model_test contour_test isolate_test accelerate_test)
+set(TESTS nsgt_test analysis_test editor_test notesync_test takesync_test playback_test model_test contour_test isolate_test accelerate_test)
 if(APPLE)
   list(APPEND TESTS estimate_test)
 endif()

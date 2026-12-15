@@ -881,9 +881,8 @@ void Window_Open(MediaItem *audio, int voice) {
     g_session.audioRate = take ? GetMediaItemTakeInfo_Value(take, "D_PLAYRATE") : 1;
     g_session.audioIdentity = audioIdentity(take);
 
-    clearAnalysis();
     const bool hadSettings = loadItemSettings();
-    updateValues();
+    clearAnalysis();
     requestAnalysis(!hadSettings);
     setupEditorSnap();
     loadNotes();
@@ -934,29 +933,24 @@ void Window_Timer() {
     const double len = GetMediaItemInfo_Value(g_session.audio, "D_LENGTH");
     const double offs = take ? GetMediaItemTakeInfo_Value(take, "D_STARTOFFS") : 0;
     const double rate = take ? GetMediaItemTakeInfo_Value(take, "D_PLAYRATE") : 1;
-    const auto setAudioTiming = [&] {
+    const std::string id = audioIdentity(take);
+    const bool newRecording = id != g_session.audioIdentity;
+    if (newRecording || pos != g_session.audioPos || len != g_session.audioLen ||
+        offs != g_session.audioOffs || rate != g_session.audioRate || audioChanged()) {
+        cancelJob();
         g_session.audioPos = pos;
         g_session.audioLen = len;
         g_session.audioOffs = offs;
         g_session.audioRate = rate;
-    };
-    if (const std::string id = audioIdentity(take); id != g_session.audioIdentity) {
-        // another take or source: what is shown describes a different recording, so drop it now
-        g_session.audioIdentity = id;
-        setAudioTiming();
-        cancelJob();
-        clearCache();
         clearAnalysis();
-        updateValues();
-        g_session.changedAt = -1;
-        requestAnalysis(false);
-    } else if (pos != g_session.audioPos || len != g_session.audioLen ||
-               offs != g_session.audioOffs || rate != g_session.audioRate || audioChanged()) {
-        cancelJob();
-        clearCache();
-        setAudioTiming();
-        g_session.changedAt = time_precise();
-        redraw();
+        if (newRecording) {
+            g_session.audioIdentity = id;
+            g_session.autoOnInstall = false;
+            g_session.changedAt = -1;
+            requestAnalysis(false);
+        } else {
+            g_session.changedAt = time_precise();
+        }
     } else if (g_session.changedAt >= 0 && time_precise() - g_session.changedAt > REANALYSE_DELAY) {
         g_session.changedAt = -1;
         requestAnalysis(false);

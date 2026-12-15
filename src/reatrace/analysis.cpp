@@ -427,6 +427,9 @@ void requestAnalysis(bool autoCalibrateAfter) {
     g_settings.np.binsPerOctave = 12 * static_cast<int>(lround(g_settings.binsPerSemitone));
     cancelJob();
     g_analysis.error.clear();
+    if (g_session.audioLen > MAX_ANALYSIS_SECONDS || audioChanged()) {
+        clearAnalysis();
+    }
     if (g_session.audioLen > MAX_ANALYSIS_SECONDS) {
         g_analysis.error =
             "not analysed: items over 15 minutes need too much memory; split the item";
@@ -435,9 +438,6 @@ void requestAnalysis(bool autoCalibrateAfter) {
     }
 
     g_session.autoOnInstall |= autoCalibrateAfter;
-    if (audioChanged()) {
-        clearCache();
-    }
     const AudioKey audio = {
         g_session.audioIdentity, g_session.audioLen, g_session.audioOffs, g_session.audioRate
     };
@@ -545,10 +545,11 @@ int analysisProgress() { return g_job ? g_job->permille.load() : -1; }
 // The version keeps counting: caches keyed on it (the spectrogram layer, the overview) must not
 // mistake the next recording's values for the last one's.
 void clearAnalysis() {
-    g_session.autoOnInstall = false;
+    clearCache();
     const int version = g_analysis.valVersion;
     g_analysis = AnalysisResult();
-    g_analysis.valVersion = version + 1;
+    g_analysis.valVersion = version;
+    updateColormap();
 }
 
 // The take and source pointers stand for the take and source; the file name for what the source

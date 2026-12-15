@@ -9,7 +9,7 @@ void updateColormap();      // the colour curve or map changed: only the 256 col
 double frameTime(double f); // spectrogram frame -> project time, seconds
 bool audioChanged();        // item samples changed since the last read
 void clearCache();          // drops every cached spectrogram and estimate
-void clearAnalysis();       // before analysing another item
+void clearAnalysis();       // drop the caches and displayed results when the audio changes
 // Which recording an audio take plays: the take, its source and the source's file. Switching takes
 // or replacing the source changes it, even when the timing stays the same.
 std::string audioIdentity(MediaItem_Take *take);
