@@ -26,17 +26,18 @@ static const int PREVIEW_SLOTS = 16; // previews that can overlap
 struct Preview {
     preview_register_t reg; // owns reg.src while set
     bool init;              // reg.mutex is initialised (once, then reused)
-    bool playing;
-    double started; // time_precise() when it started
+    ReaProject *project;    // owns the active registration until stop succeeds or the tab closes
+    double started;         // time_precise() when it started
 };
 static Preview g_previews[PREVIEW_SLOTS];
 
 // Stops a preview (if playing) and frees its source.
 static void stopPreview(Preview &p) {
-    if (p.playing) {
-        StopTrackPreview2(NULL, &p.reg);
+    if (p.project && ValidatePtr2(NULL, p.project, "ReaProject*") &&
+        !StopTrackPreview2(p.project, &p.reg)) {
+        return; // still registered: keep the slot and retry on the timer
     }
-    p.playing = false;
+    p.project = NULL;
     delete p.reg.src;
     p.reg.src = NULL;
 }
@@ -44,10 +45,12 @@ static void stopPreview(Preview &p) {
 // Stops every preview, or only those that have had time to finish.
 void stopPreviews(bool onlyFinished) {
     const double now = time_precise();
-    // previews follow the master playrate, so at 50% speed they take twice as long
-    const double life = PREVIEW_LIFE / std::max(0.1, Master_GetPlayRate(NULL));
     for (Preview &p : g_previews) {
-        if (p.playing && (!onlyFinished || now - p.started > life)) {
+        if (!p.project) {
+            continue;
+        }
+        if (!onlyFinished || !ValidatePtr2(NULL, p.project, "ReaProject*") ||
+            now - p.started > PREVIEW_LIFE / std::max(0.1, Master_GetPlayRate(p.project))) {
             stopPreview(p);
         }
     }
@@ -81,10 +84,14 @@ void previewPitch(int pitch) {
         return;
     }
 
+    ReaProject *project = EnumProjects(-1, NULL, 0);
+    if (!project) {
+        return;
+    }
     stopPreviews(true);
     Preview *slot = NULL;
     for (Preview &p : g_previews) {
-        if (!p.playing) {
+        if (!p.project) {
             slot = &p;
             break;
         }
@@ -133,9 +140,10 @@ void previewPitch(int pitch) {
     slot->reg.curpos = 0;
     slot->reg.loop = false;
     slot->reg.volume = 1;
-    slot->playing = PlayTrackPreview2Ex(NULL, &slot->reg, 0, 0) != 0;
-    slot->started = time_precise();
-    if (!slot->playing) {
+    if (PlayTrackPreview2Ex(project, &slot->reg, 0, 0)) {
+        slot->project = project;
+        slot->started = time_precise();
+    } else {
         stopPreview(*slot);
     }
 }

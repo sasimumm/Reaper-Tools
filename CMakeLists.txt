@@ -150,7 +150,8 @@ if(NOT WIN32)
   target_compile_definitions(takesync_test PRIVATE SWELL_PROVIDED_BY_APP)
 endif()
 
-add_executable(playback_test tests/playback_test.cpp src/reatrace/playback/isolate.cpp
+add_executable(playback_test tests/playback_test.cpp src/reatrace/playback/preview.cpp
+  src/reatrace/playback/isolate.cpp
   src/reatrace/playback/isolatefx.cpp src/reatrace/model.cpp)
 target_include_directories(playback_test SYSTEM PRIVATE vendor/reaper-sdk/sdk ${WDL})
 target_compile_definitions(playback_test PRIVATE PLAYBACK_TEST_DIR="${CMAKE_BINARY_DIR}/playback-test")
