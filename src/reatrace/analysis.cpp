@@ -504,10 +504,11 @@ void pollJob() {
     }
 
     g_job->thread.join();
-    Job &j = *g_job;
+    // A failed allocation while caching the result must not leave a joined job for the next poll.
+    auto job = std::move(g_job);
+    Job &j = *job;
     if (!j.error.empty()) {
         g_analysis.error = "analysis failed: " + j.error;
-        g_job.reset();
         redraw();
         return;
     }
@@ -516,27 +517,18 @@ void pollJob() {
         // raw channels computed on the way to another one are cached without a vocal analysis
         for (int r = 0; r < RAW_CHANNELS; r++) {
             if (j.need[idx(r)] && r != j.channel) {
-                ChannelCache &c = g_cache[idx(r)];
-                c = ChannelCache();
-                c.valid = true;
-                c.key = j.key;
-                c.spec = std::move(j.raw[idx(r)]);
+                g_cache[idx(r)] = {true, j.key, std::move(j.raw[idx(r)]), false, {}};
             }
         }
-        ChannelCache &c = g_cache[idx(j.channel)];
-        c.valid = true;
-        c.key = j.key;
-        c.spec = std::move(j.spec);
-        c.vocal = std::move(j.vocal);
-        c.vocalValid = true;
+        g_cache[idx(j.channel)] = {
+            true, std::move(j.key), std::move(j.spec), true, std::move(j.vocal)
+        };
     }
     if (j.needEstimate) {
-        g_estimate.valid = true;
-        g_estimate.key = j.estKey;
-        g_estimate.est = std::move(j.est);
+        g_estimate = {true, std::move(j.estKey), std::move(j.est)};
     }
     const int ch = j.channel;
-    g_job.reset();
+    job.reset();
     install(g_cache[idx(ch)], g_estimate.est);
 }
 
