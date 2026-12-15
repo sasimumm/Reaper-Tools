@@ -24,8 +24,6 @@
 #include "ui/toolbar.h"
 #include <set>
 
-// Zoom per pinch event: SWELL clamps each event's factor to 0.5..2, so only its direction is used.
-static const double PINCH_STEP = 1.03;
 static const double WHEEL_ZOOM = 1.05; // zoom per wheel notch (cmd/alt+scroll)
 static const double MAX_PPS = 3000;    // zoom limit, points per second
 // row height limits when zooming pitch, points per semitone
@@ -744,25 +742,46 @@ static INT_PTR handleMessage(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) 
         return 0;
     }
     case WM_GESTURE: {
-        // pinch zooms time (alt: pitch); SWELL reports the scale factor *1024 at GF_END
-        GESTUREINFO *gi = reinterpret_cast<GESTUREINFO *>(lParam);
-        if (gi && gi->dwID == GID_ZOOM && (gi->dwFlags & GF_END) && gi->ullArguments) {
-            POINT pt = {gi->ptsLocation.x, gi->ptsLocation.y};
+#ifdef _WIN32
+        const auto handle = reinterpret_cast<HGESTUREINFO>(lParam);
+        GESTUREINFO gi{};
+        gi.cbSize = sizeof(gi);
+        if (!GetGestureInfo(handle, &gi) || gi.dwID != GID_ZOOM) {
+            return FALSE; // default processing owns unhandled gestures
+        }
+        CloseGestureInfoHandle(handle);
+        // Windows reports the current distance between the fingers in pixels.
+        static DWORD previous;
+        const DWORD distance = static_cast<DWORD>(gi.ullArguments);
+        const double f = (gi.dwFlags & GF_BEGIN) || !previous || !distance
+                             ? 1.0
+                             : static_cast<double>(distance) / previous;
+        previous = (gi.dwFlags & GF_END) ? 0 : distance;
+#else
+        if (!lParam) {
+            return FALSE;
+        }
+        const auto &gi = *reinterpret_cast<const GESTUREINFO *>(lParam);
+        if (gi.dwID != GID_ZOOM || !(gi.dwFlags & GF_END) || !gi.ullArguments) {
+            return FALSE;
+        }
+        // SWELL clamps each event's scale factor, so use only its direction.
+        static const double PINCH_STEP = 1.03;
+        const double f = gi.ullArguments > 1024   ? PINCH_STEP
+                         : gi.ullArguments < 1024 ? 1 / PINCH_STEP
+                                                  : 1;
+#endif
+        if (f != 1) {
+            POINT pt = {gi.ptsLocation.x, gi.ptsLocation.y};
             ScreenToClient(hwnd, &pt);
             syncViewOrigin();
-            double f = 1;
-            if (gi->ullArguments > 1024) {
-                f = PINCH_STEP;
-            } else if (gi->ullArguments < 1024) {
-                f = 1 / PINCH_STEP;
-            }
             if (mods() & KEYMOD_ALT) {
                 zoomPitch(f, pt.y);
             } else {
                 zoomTime(f, pt.x);
             }
         }
-        return 0;
+        return TRUE;
     }
     case WM_CLOSE:
         finishLyric();
