@@ -66,6 +66,9 @@ int main() {
         assert(quantiseNotes(half, grid, 0.5, 0.05));
         assert(std::fabs(half[0].start - 1.05) < 1e-9 && std::fabs(half[0].end - 1.45) < 1e-9);
         assert(!quantiseNotes(notes, grid, 1, 0.05)); // already on the grid
+        std::vector<Note> shortNote = {{1.1, 1.12, 60, true, 0}};
+        assert(!quantiseNotes(shortNote, grid, 0, 0.05));
+        assert(shortNote[0].start == 1.1 && shortNote[0].end == 1.12);
     }
 
     // a suggestion is hidden by a note within a semitone over a third of its length

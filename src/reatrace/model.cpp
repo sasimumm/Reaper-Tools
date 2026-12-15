@@ -131,6 +131,9 @@ void decodeSettings(const char *str, Settings &settings) {
 
 bool quantiseNotes(std::span<Note> notes, const std::function<double(double)> &snap,
                    double strength, double minLen) {
+    if (strength == 0) {
+        return false;
+    }
     bool any = false;
     for (Note &n : notes) {
         if (!n.sel) {
