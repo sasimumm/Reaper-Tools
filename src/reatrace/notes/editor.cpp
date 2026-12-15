@@ -303,7 +303,8 @@ std::vector<Note> NoteEditor::copySelected() const {
     for (const Note &n : notes) {
         if (n.sel) {
             Note c = n;
-            c.sel = true;
+            c.start = toQN(n.start);
+            c.end = toQN(n.end);
             c.idx = c.lyricIdx = -1;
             out.push_back(c);
         }
@@ -322,10 +323,10 @@ void NoteEditor::paste(std::span<const Note> clip, double at) {
     for (Note &n : notes) {
         n.sel = false;
     }
-    const double dq = toQN(at) - toQN(first);
+    const double dq = toQN(at) - first;
     for (Note n : clip) {
-        n.start = fromQN(toQN(n.start) + dq);
-        n.end = fromQN(toQN(n.end) + dq);
+        n.start = fromQN(n.start + dq);
+        n.end = fromQN(n.end + dq);
         n.sel = true;
         n.idx = n.lyricIdx = -1;
         notes.push_back(n);
@@ -341,7 +342,7 @@ bool NoteEditor::duplicateSelected() {
     for (const Note &n : clip) {
         end = std::max(end, n.end);
     }
-    paste(clip, end);
+    paste(clip, fromQN(end));
     return true;
 }
 

@@ -90,9 +90,9 @@ class NoteEditor {
     bool deleteAt(const ViewMap &v, double x, double y); // the note at (x, y)
 
     // Editing commands; all return true if notes changed. New notes come out selected.
-    std::vector<Note> copySelected() const; // as unwritten notes, lyrics and MIDI properties kept
-    // Earliest clip note starts at `at`, the others the same number of quarter notes (toQN) after
-    // it as before. clip must not view `notes`, which this appends to.
+    // Clipboard starts and ends are in quarter notes from the tempo map at copy time.
+    std::vector<Note> copySelected() const;
+    // Place the earliest clip note at `at` (seconds) in the current tempo map.
     void paste(std::span<const Note> clip, double at);
     bool duplicateSelected();              // right after the selection
     bool splitAt(double t, int note = -1); // that note, or selected notes spanning t
