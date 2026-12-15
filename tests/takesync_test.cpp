@@ -6,9 +6,13 @@
 
 static int source = 1, destination = 0;
 static bool available = false;
+static int *lead = &source;
 static int &count(MediaItem_Take *take) { return *reinterpret_cast<int *>(take); }
 
 MediaItem *VoiceItem(MediaItem *, int voice, bool) {
+    if (voice == 0) {
+        return reinterpret_cast<MediaItem *>(lead);
+    }
     return voice == 1 && available ? reinterpret_cast<MediaItem *>(&destination) : nullptr;
 }
 void redraw() {}
@@ -85,7 +89,14 @@ int main() {
         return true;
     };
     MIDI_Sort = [](MediaItem_Take *) {};
-    g_session.midi = reinterpret_cast<MediaItem *>(&source);
+    loadNotes();
+    // Moving the audio can change its lead even while the original take stays valid.
+    assert(g_session.ed.deleteSelected());
+    lead = &destination;
+    assert(notesStale() && !commitNotes());
+    assert(source == 1 && g_session.ed.notes.empty() &&
+           g_session.midi == VoiceItem(nullptr, 0, false));
+    lead = &source;
     loadNotes();
     assert(!commitNotes(1)); // unavailable destination
     assert(source == 1 && destination == 0 && undo == 0);
@@ -123,7 +134,6 @@ int main() {
         return true;
     };
     g_session.voice = 1;
-    g_session.midi = VoiceItem(nullptr, 1, false);
     loadNotes();
     g_session.ed.notes.push_back({2, 3, 64});
     assert(commitNotes());

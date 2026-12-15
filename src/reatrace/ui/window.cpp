@@ -241,7 +241,6 @@ void selectVoice(int v) {
     endIntervals(false);
     g_session.ed.cancel();
     g_session.voice = g_ui.voicePick = v;
-    g_session.midi = VoiceItem(g_session.audio, v, false); // created with the first note
     loadNotes();
     loadOtherVoices(true);
     redraw();
@@ -834,7 +833,6 @@ void Window_Open(MediaItem *audio, int voice) {
     g_session = Session();
     g_session.audio = audio;
     g_session.voice = g_ui.voicePick = voice;
-    g_session.midi = VoiceItem(audio, voice, false);
     g_session.audioPos = GetMediaItemInfo_Value(audio, "D_POSITION");
     g_session.audioLen = GetMediaItemInfo_Value(audio, "D_LENGTH");
     MediaItem_Take *take = GetActiveTake(audio);
@@ -934,12 +932,6 @@ void Window_Timer() {
         s_checkedAt = time_precise();
         if (notesStale()) {
             loadNotes(); // edited elsewhere, undo, item moved, tempo changed, ...
-        }
-        if (!g_session.midi) {
-            g_session.midi = VoiceItem(g_session.audio, g_session.voice, false);
-            if (g_session.midi) {
-                loadNotes(); // created elsewhere
-            }
         }
         loadOtherVoices(false);
         loadReference();

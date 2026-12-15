@@ -216,7 +216,8 @@ static unsigned editedVoices() {
 }
 
 bool notesStale() {
-    if (g_session.editing != editedVoices()) {
+    if (g_session.editing != editedVoices() ||
+        VoiceItem(g_session.audio, g_session.voice, false) != g_session.midi) {
         return true;
     }
     for (int v = 0; v < WINDOW_VOICES; v++) {
@@ -233,6 +234,7 @@ void loadNotes() {
     g_session.ed.cancel();
     g_session.ed.notes.clear();
     g_session.ed.deleted.clear();
+    g_session.midi = VoiceItem(g_session.audio, g_session.voice, false);
     g_session.editing = editedVoices();
     int offset = 0;
     for (int k = 1; k <= WINDOW_VOICES; k++) {
@@ -353,9 +355,6 @@ static bool writeVoices(int moveTo, std::span<const Note> additions) {
             MediaItem_Take *take = takeOf(v);
             if (!take && !g_session.snapshot[i].take) {
                 MediaItem *item = VoiceItem(g_session.audio, v, true);
-                if (v == g_session.voice) {
-                    g_session.midi = item;
-                }
                 take = item ? GetActiveTake(item) : NULL;
             }
             requireMidi(take && TakeIsMIDI(take));
@@ -391,6 +390,9 @@ static bool writeVoices(int moveTo, std::span<const Note> additions) {
 }
 
 bool commitNotes(int moveTo, std::span<const Note> additions) {
+    if (!ValidatePtr2(NULL, g_session.audio, "MediaItem*")) {
+        return false;
+    }
     const bool written =
         guarded("MIDI edit", false, [&] { return writeVoices(moveTo, additions); });
     loadNotes();
