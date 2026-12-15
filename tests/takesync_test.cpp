@@ -29,7 +29,11 @@ int main() {
     GetMediaItemTake_Item = [](MediaItem_Take *take) {
         return reinterpret_cast<MediaItem *>(take);
     };
+    static bool itemMuted = false, noteMuted = false;
     GetMediaItemInfo_Value = [](MediaItem *, const char *key) {
+        if (std::string_view(key) == "B_MUTE") {
+            return itemMuted ? 1. : 0.;
+        }
         return std::string_view(key) == "D_LENGTH" ? 10. : 0.;
     };
     GetMediaItemTakeInfo_Value = [](MediaItem_Take *, const char *) { return 0.; };
@@ -63,9 +67,10 @@ int main() {
         }
         return 1;
     };
-    MIDI_GetNote = [](MediaItem_Take *, int, bool *sel, bool *, double *, double *end, int *,
+    MIDI_GetNote = [](MediaItem_Take *, int, bool *sel, bool *muted, double *, double *end, int *,
                       int *pitch, int *) {
         *sel = true;
+        *muted = noteMuted;
         *end = 1;
         *pitch = 60;
         return true;
@@ -138,4 +143,29 @@ int main() {
     g_session.ed.notes.push_back({2, 3, 64});
     assert(commitNotes());
     assert(rewritten == 1400);
+
+    // Muting the reference item or one of its notes removes its suggestions.
+    static int reference = 1;
+    CountTracks = [](ReaProject *) { return 1; };
+    GetTrack = [](ReaProject *, int) { return reinterpret_cast<MediaTrack *>(&reference); };
+    GetTrackGUID = [](MediaTrack *) -> GUID * { return nullptr; };
+    guidToString = [](const GUID *, char *buf) { *buf = 'G'; };
+    CountTrackMediaItems = [](MediaTrack *) { return 1; };
+    GetTrackMediaItem = [](MediaTrack *tr, int) { return reinterpret_cast<MediaItem *>(tr); };
+    lyric = false;
+    g_session.audioLen = 10;
+    g_settings.reference = "G";
+    g_settings.suggestFrom = FROM_REFERENCE;
+    loadReference();
+    assert(g_session.reference.size() == 1);
+    noteMuted = true;
+    loadReference();
+    assert(g_session.reference.empty());
+    noteMuted = false;
+    itemMuted = true;
+    loadReference();
+    assert(g_session.reference.empty());
+    itemMuted = false;
+    loadReference();
+    assert(g_session.reference.size() == 1);
 }

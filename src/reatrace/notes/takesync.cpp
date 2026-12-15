@@ -515,6 +515,9 @@ void loadReference() {
         }
         for (int i = 0; tr && i < CountTrackMediaItems(tr); i++) {
             MediaItem *item = GetTrackMediaItem(tr, i);
+            if (GetMediaItemInfo_Value(item, "B_MUTE") != 0) {
+                continue;
+            }
             MediaItem_Take *take = GetActiveTake(item);
             if (!take || !TakeIsMIDI(take)) {
                 continue;
@@ -526,7 +529,7 @@ void loadReference() {
             ReaperTake t(take);
             for (const Note &n : readNotes(t)) {
                 const double s = std::max(n.start, pos), e = std::min(n.end, end);
-                if (e > s) {
+                if (!n.muted && e > s) {
                     const int f0 = static_cast<int>(lround((s - a) * fr));
                     const int f1 = std::max(f0, static_cast<int>(lround((e - a) * fr)) - 1);
                     segs.push_back({f0, f1, static_cast<double>(n.pitch)});
