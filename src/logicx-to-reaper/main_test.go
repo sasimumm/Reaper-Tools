@@ -61,6 +61,24 @@ func TestSeconds(t *testing.T) {
 	}
 }
 
+func TestChordGaps(t *testing.T) {
+	const q = ticksPerQuarter
+	chords := namedChords([]logicx.Chord{
+		{Position: 5 * q, Duration: q, Name: "G"},
+		{Position: q, Duration: q, Name: "C"},
+		{Position: 4 * q, Duration: q, Name: "F"},
+	})
+	got := chordItem("chords", chords, q, 7*q, timeline{bpm: 120})
+	want := "BEAT 0 C\n        BEAT 1 N.C.\n        BEAT 3 F\n        BEAT 4 G\n        BEAT 5 N.C.\n"
+	if !strings.Contains(got, want) {
+		t.Errorf("missing chord gaps in %s", got)
+	}
+	got = chordItem("chords", chords, q, 6*q, timeline{bpm: 120})
+	if strings.Count(got, "N.C.") != 1 {
+		t.Errorf("extra gap at item end in %s", got)
+	}
+}
+
 func TestMIDIEvents(t *testing.T) {
 	var b strings.Builder
 	writeMIDIEvents(&b, []midiEvent{

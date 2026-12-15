@@ -267,7 +267,7 @@ func render(alt logicx.Alternative, media string) string {
 		for _, c := range chords {
 			end = max(end, c.Position+c.Duration)
 		}
-		start := slices.MinFunc(chords, func(a, b logicx.Chord) int { return cmp.Compare(a.Position, b.Position) }).Position
+		start := chords[0].Position
 		t := &track{name: "Chords", items: []string{chordItem("Chords", chords, start, end, tl)}}
 		tracks = slices.Insert(tracks, 0, t)
 	}
@@ -393,6 +393,7 @@ func namedChords(chords []logicx.Chord) []logicx.Chord {
 			named = append(named, c)
 		}
 	}
+	slices.SortStableFunc(named, func(a, b logicx.Chord) int { return cmp.Compare(a.Position, b.Position) })
 	return named
 }
 
@@ -411,9 +412,21 @@ func chordItem(name string, chords []logicx.Chord, start, end uint32, tl timelin
 	fmt.Fprintf(&b, "      NAME %s\n", quote(name))
 	// 3600 s is what ReaChords gives a new item: the longest it can stretch.
 	fmt.Fprintf(&b, "      <SOURCE REACHORDS\n        LENGTH %s\n", fnum(max(3600, length)))
-	for _, c := range chords {
-		if c.Position >= start {
-			fmt.Fprintf(&b, "        BEAT %s %s\n", fnum(float64(c.Position-start)/ticksPerQuarter), oneLine(c.Name))
+	beat := func(pos uint32, name string) {
+		fmt.Fprintf(&b, "        BEAT %s %s\n", fnum(float64(pos-start)/ticksPerQuarter), oneLine(name))
+	}
+	for i, c := range chords {
+		if c.Position < start || c.Position >= end {
+			continue
+		}
+		beat(c.Position, c.Name)
+		// ReaChords holds each name until the next event. End it at a gap.
+		next := end
+		if i+1 < len(chords) {
+			next = min(next, chords[i+1].Position)
+		}
+		if !c.NoChord && c.Duration > 0 && c.Duration < next-c.Position {
+			beat(c.Position+c.Duration, "N.C.")
 		}
 	}
 	b.WriteString("      >\n    >\n")
