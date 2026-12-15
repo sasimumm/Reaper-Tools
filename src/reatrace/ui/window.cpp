@@ -326,7 +326,29 @@ static void snapMenu(int x, int y) {
 static const int CHARKEY = 0x10000;
 // § as SWELL delivers it: the key left of 1 on ISO keyboards (` on US ones)
 static const int SECTION = 0xA7;
-static int keyCode(int key, int flags) { return (flags & FVIRTKEY) ? key : key | CHARKEY; }
+#ifdef _WIN32
+// Win32 puts a repeat count and scan code in lParam. GetKeyState follows the message queue.
+static int keyMods(LPARAM) {
+    return (GetKeyState(VK_CONTROL) < 0 ? KEYMOD_CMD : 0) |
+           (GetKeyState(VK_SHIFT) < 0 ? KEYMOD_SHIFT : 0) |
+           (GetKeyState(VK_MENU) < 0 ? KEYMOD_ALT : 0);
+}
+
+static int keyCode(int key, LPARAM) {
+    if ((key >= VK_OEM_1 && key <= VK_OEM_3) || (key >= VK_OEM_4 && key <= VK_OEM_8) ||
+        key == VK_OEM_102) {
+        const auto ch = MapVirtualKeyW(static_cast<UINT>(key), MAPVK_VK_TO_CHAR);
+        return CHARKEY | static_cast<int>(LOWORD(ch));
+    }
+    return key;
+}
+#else
+static int keyMods(LPARAM flags) {
+    return ((flags & FCONTROL) ? KEYMOD_CMD : 0) | ((flags & FSHIFT) ? KEYMOD_SHIFT : 0) |
+           ((flags & FALT) ? KEYMOD_ALT : 0);
+}
+static int keyCode(int key, LPARAM flags) { return (flags & FVIRTKEY) ? key : key | CHARKEY; }
+#endif
 
 // A shortcut (keyCode() form); true if handled.
 static bool onKey(int key, int m) {
@@ -473,12 +495,13 @@ int Window_TranslateAccel(MSG *msg) {
         // typing a lyric: Tab/Space next, shift+Tab (or Backspace in an empty field) previous, Enter
         // done, Esc cancel; the rest goes to the field
         if (msg->message == WM_KEYDOWN) {
-            const int key = static_cast<int>(msg->wParam), flags = static_cast<int>(msg->lParam);
+            const int key = keyCode(static_cast<int>(msg->wParam), msg->lParam);
+            const int m = keyMods(msg->lParam);
             if (key == VK_TAB) {
-                endLyric(true, (flags & FSHIFT) ? -1 : 1);
+                endLyric(true, (m & KEYMOD_SHIFT) ? -1 : 1);
                 return 1;
             }
-            if (key == VK_SPACE && (flags & FVIRTKEY)) {
+            if (key == VK_SPACE) {
                 endLyric(true, 1);
                 return 1;
             }
@@ -490,7 +513,7 @@ int Window_TranslateAccel(MSG *msg) {
                 }
                 return 1;
             }
-            if (key == '-' && !(flags & FVIRTKEY)) { // hyphen: this syllable joins the next one
+            if (key == ('-' | CHARKEY) && !m) { // hyphen: this syllable joins the next one
                 endLyric(true, 1, true);
                 return 1;
             }
@@ -508,17 +531,15 @@ int Window_TranslateAccel(MSG *msg) {
 
     // Our keys are handled here: delivered to the window, SWELL would turn Enter/Esc into dialog
     // commands.
-    const int flags = static_cast<int>(msg->lParam);
-    const int key = keyCode(static_cast<int>(msg->wParam), flags);
-    if (msg->message == WM_KEYDOWN) {
-        const int m = ((flags & FCONTROL) ? KEYMOD_CMD : 0) |
-                      ((flags & FSHIFT) ? KEYMOD_SHIFT : 0) | ((flags & FALT) ? KEYMOD_ALT : 0);
-        if (onKey(key, m)) {
+    const int key = keyCode(static_cast<int>(msg->wParam), msg->lParam);
+    if (msg->message == WM_KEYDOWN || msg->message == WM_SYSKEYDOWN) {
+        if (onKey(key, keyMods(msg->lParam))) {
             g_handledKeys.insert(key);
             return 1;
         }
         g_handledKeys.erase(key);
-    } else if (msg->message == WM_KEYUP && g_handledKeys.erase(key)) {
+    } else if ((msg->message == WM_KEYUP || msg->message == WM_SYSKEYUP) &&
+               g_handledKeys.erase(key)) {
         return 1;
     }
     return -666; // everything else (space = play/stop, ...) uses REAPER's main shortcuts
@@ -558,7 +579,8 @@ static INT_PTR handleMessage(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) 
     }
     case WM_SIZE: redraw(); return 0;
     case WM_KEYDOWN:
-        return onKey(keyCode(static_cast<int>(wParam), static_cast<int>(lParam)), mods()) ? 0 : 1;
+    case WM_SYSKEYDOWN:
+        return onKey(keyCode(static_cast<int>(wParam), lParam), keyMods(lParam)) ? TRUE : FALSE;
     case WM_LBUTTONDOWN: {
         const int x = GET_X_LPARAM(lParam), y = GET_Y_LPARAM(lParam);
         syncViewOrigin();
