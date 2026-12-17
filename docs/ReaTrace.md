@@ -34,7 +34,8 @@ saved with the project, can be undone, and can also be edited in REAPER's MIDI e
 - Tuning (A4, 415–466 Hz, under Analysis) sets the pitch of A4 for recordings not tuned to 440: the
   keyboard, contour, suggestions, readouts and the isolate filter all follow it.
 - Tempo mapping is left to REAPER's own tools (tempo markers, "create measure from time
-  selection", SWS tempo tools); the grid follows the project tempo map.
+  selection", SWS tempo tools); the grid follows the project tempo map. Light and dark bars
+  alternate in every snap mode.
 - The project's regions show in a lane under the ruler, in their colours.
 - With ReaChords installed, the chord items' chords show in a lane under it.
 

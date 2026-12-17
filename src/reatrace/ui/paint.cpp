@@ -249,13 +249,11 @@ struct GridLine {
     int measure; // 0-based
 };
 
-// The tempo grid lines across the note area: every grid step, or only measures when the grid
-// is off (gridStepQN() <= 0).
-static std::vector<GridLine> gridLines(const Rect &n) {
+// A zero step gives barlines, including the start of the first visible bar.
+static std::vector<GridLine> gridLines(const Rect &n, double step) {
     std::vector<GridLine> out;
     const double qa = TimeMap2_timeToQN(NULL, g_ui.view.t(n.l));
     const double qb = TimeMap2_timeToQN(NULL, g_ui.view.t(n.r));
-    const double step = gridStepQN();
     if (step > 0) {
         for (long long k = static_cast<long long>(ceil(qa / step));
              static_cast<double>(k) * step <= qb && out.size() < MAX_GRID_LINES; k++) {
@@ -1528,7 +1526,18 @@ void paint(HDC hdc) {
         const int y = iround(g_ui.view.y(p - 0.5)); // boundary below pitch p
         cv.fill(n.l, y, n.r, y + 1, g_theme.grid, p % 12 == 0 ? 50 : 10);
     }
-    const std::vector<GridLine> grid = gridLines(n);
+    const double step = gridStepQN();
+    auto grid = gridLines(n, 0);
+    for (size_t i = 0; i < grid.size(); i++) {
+        const GridLine &g = grid[i];
+        if (g.measure % 2 == 0 && grid.size() < MAX_GRID_LINES) {
+            const int right = i + 1 < grid.size() ? grid[i + 1].x : n.r;
+            cv.fill(g.x, n.t, right, n.b, g_theme.grid, 11);
+        }
+    }
+    if (step > 0) {
+        grid = gridLines(n, step);
+    }
     for (const GridLine &g : grid) {
         cv.fill(g.x, n.t, g.x + 1, n.b, g_theme.grid, gridAlpha(g.level));
     }
